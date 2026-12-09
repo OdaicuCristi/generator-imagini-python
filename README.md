@@ -1,0 +1,123 @@
+# Generator de imagini repetitive (Python)
+
+Sistem de generare a unor imagini pentru elemente repetitive: badge-uri, diplome, ecusoane.
+
+- se încarcă o **listă de câmpuri cu valori dintr-un fișier CSV** (ex. o coloană `NUME` cu numele studenților și o coloană `NOTA` cu nota lor);
+- se încarcă o **imagine template**, care se personalizează pentru fiecare rând din CSV (fiecare rând generează o imagine nouă);
+- imaginea încărcată se poate **personaliza**: texte, imagini, efecte, chenar.
+
+Scris în întregime în **Python**: interfața grafică cu **Tkinter**, desenarea imaginilor cu **Pillow**.
+
+## Instalare și pornire
+
+Ai nevoie de Python 3.9+ (Tkinter vine odată cu Python pe Windows și macOS) și de Pillow:
+
+```powershell
+pip install -r requirements.txt
+```
+
+Interfața grafică:
+
+```powershell
+python main.py
+```
+
+Pentru o demonstrație rapidă: **Fișier → Încarcă exemplu** creează o diplomă cu 5 studenți.
+
+## Cum se folosește
+
+1. **Date (CSV)**
+   - Prima linie conține numele coloanelor.
+   - Separatorul (`,` `;` tab `|`) e detectat automat.
+   - Codificarea poate fi UTF-8 sau Windows-1250 (CSV salvat din Excel), deci diacriticele se păstrează.
+   - Un click pe un rând din tabel îl arată în previzualizare.
+2. **Template**
+   - Alegi o imagine (PNG, JPG, WEBP…) sau creezi o pânză goală.
+   - Ajustări disponibile: luminozitate, contrast, saturație, alb-negru, sepia, nuanță, estompare și chenar.
+3. **Elemente personalizate**
+   - **Text**: scrii `{COLOANA}` în text (ex. `Nota {NOTA}`), iar la generare se înlocuiește cu valoarea din rând.
+     - Opțiuni: font (inclusiv un fișier .ttf/.otf propriu), mărime, culoare, aliniere, îngroșat/cursiv/majuscule, rotație, opacitate, contur, umbră.
+     - Cu o **lățime maximă**, un text prea lung fie se micșorează automat, fie trece pe rândul următor.
+   - **+ Imagine**: un logo sau o semnătură, aceeași pe toate imaginile.
+   - **+ Poză din CSV**: pentru fiecare rând se folosește poza al cărei nume de fișier apare într-o coloană (ex. `FOTO` = `ana.jpg`).
+     - Pozele se încarcă cu „Încarcă pozele pentru CSV…”.
+     - Forme: dreptunghi, colțuri rotunjite, cerc.
+   - Elementele se **trag cu mouse-ul** direct pe imagine și se aliniază automat pe centru (ține Alt apăsat pentru poziționare liberă).
+   - Imaginile se redimensionează din pătrățelul din colțul dreapta-jos.
+4. **Export**
+   - Numele fișierelor pot folosi câmpuri (ex. `diploma_{NUME}`); numele repetate primesc `_2`, `_3`…
+   - Formate: PNG, JPG, WEBP. Mărime: 50–200%.
+   - Imaginile se generează într-o **arhivă ZIP** sau într-un **folder**. Generarea rulează în fundal, cu bară de progres și buton de anulare.
+
+**Fișier → Salvează proiect** păstrează într-un `.json`: template-ul, elementele, ajustările, datele CSV și căile pozelor.
+
+### Scurtături
+
+| tastă | acțiune |
+|---|---|
+| săgeți (Shift: ×10) | mută elementul selectat |
+| Delete | șterge elementul selectat |
+| Esc | deselectează |
+| PageUp / PageDown | rândul anterior / următor |
+| Ctrl+O / Ctrl+S | deschide / salvează proiectul |
+
+## Linia de comandă
+
+Imaginile se pot genera și fără interfață, de exemplu pentru un proiect salvat cu un CSV nou:
+
+```powershell
+python main.py genereaza --proiect proiect.json --csv studenti.csv --iesire imagini.zip
+```
+
+```powershell
+python main.py exemplu --iesire diplome.zip
+```
+
+```powershell
+python main.py genereaza --help
+```
+
+## Teste
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Structura proiectului
+
+```
+generator-imagini-python/
+├── main.py                 punctul de pornire (interfață sau linie de comandă)
+├── requirements.txt        Pillow
+├── exemplu.csv             date de test
+├── generator/
+│   ├── model.py            straturi (text, imagine), ajustări, proiect + salvare JSON
+│   ├── csvdata.py          citirea CSV (separator și codificare detectate automat)
+│   ├── fonts.py            găsirea fișierelor de font (Windows / Linux / macOS)
+│   ├── render.py           motorul de desenare cu Pillow
+│   ├── export.py           generarea tuturor imaginilor (ZIP sau folder)
+│   ├── demo.py             proiectul de exemplu (diploma)
+│   ├── gui.py              interfața grafică Tkinter
+│   └── cli.py              linia de comandă
+└── tests/
+    └── test_generator.py   teste unitare
+```
+
+### Cum funcționează desenarea (`render.py`)
+
+Pentru fiecare rând din CSV:
+
+1. se ia template-ul, cu ajustările aplicate (`ImageEnhance`, `ImageOps`, `ImageFilter`);
+2. se desenează chenarul;
+3. se desenează straturile în ordine (cel de sus din listă ajunge deasupra):
+   - **text**:
+     - se înlocuiesc câmpurile `{COLOANA}`;
+     - se micșorează sau se împarte pe rânduri dacă e prea lat;
+     - se desenează pe o imagine transparentă, cu contur și umbră;
+     - imaginea se rotește în jurul punctului (x, y) și se lipește peste template;
+   - **imagine**:
+     - se încadrează (umple / încape / întinde);
+     - se decupează după formă cu o mască netezită;
+     - se adaugă chenarul, opacitatea și rotația.
+
+Previzualizarea folosește același motor, la o scară mai mică, plus un cache pentru template-ul ajustat și pozele redimensionate. Așa rămâne fluidă când tragi elementele cu mouse-ul.
