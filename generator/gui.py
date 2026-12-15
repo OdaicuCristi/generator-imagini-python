@@ -446,14 +446,11 @@ class App:
         f = self._section(page, "Adaugă", first=True)
         grid = ttk.Frame(f)
         grid.pack(fill="x")
-        for c in range(2):
+        for c, (text, cmd) in enumerate((("+ Text", self.add_text), ("+ Imagine", self.add_fixed_image),
+                                         ("+ Poză din CSV", self.add_column_photo))):
             grid.columnconfigure(c, weight=1, uniform="add")
-        ttk.Button(grid, text="+ Text", command=self.add_text).grid(row=0, column=0, sticky="ew", padx=(0, px(3)))
-        ttk.Button(grid, text="+ Imagine", command=self.add_fixed_image).grid(row=0, column=1, sticky="ew", padx=(px(3), 0))
-        ttk.Button(grid, text="+ Poză din CSV", command=self.add_column_photo).grid(
-            row=1, column=0, sticky="ew", padx=(0, px(3)), pady=(px(6), 0))
-        self.btn_per_column = ttk.Button(grid, text="Text pe fiecare coloană", command=self.add_text_per_column)
-        self.btn_per_column.grid(row=1, column=1, sticky="ew", padx=(px(3), 0), pady=(px(6), 0))
+            ttk.Button(grid, text=text, command=cmd).grid(row=0, column=c, sticky="ew",
+                                                          padx=(0 if c == 0 else px(3), 0 if c == 2 else px(3)))
 
         f = self._section(page, "Elemente")
         lf = ttk.Frame(f)
@@ -937,7 +934,7 @@ class App:
         else:
             self.csv_info.configure(text="Prima linie din fișier trebuie să conțină numele coloanelor.")
         state = ["!disabled"] if p.headers else ["disabled"]
-        for b in (self.btn_add_row, self.btn_save_csv, self.btn_per_column):
+        for b in (self.btn_add_row, self.btn_save_csv):
             b.state(state)
         self.btn_del_row.state(["!disabled"] if p.rows else ["disabled"])
 
@@ -1173,21 +1170,6 @@ class App:
         text = "{" + p.headers[0] + "}" if p.headers else "Text nou"
         self.add_layer(TextLayer(text=text, x=round(p.width / 2), y=round(p.height / 2),
                                  size=max(12, round(p.height / 14)), font=fonts.default_family()))
-
-    def add_text_per_column(self):
-        """Câte un text pentru fiecare coloană, așezate unul sub altul."""
-        p = self.project
-        n = len(p.headers)
-        if not n:
-            return
-        size = max(12, round(p.height / (n * 3 + 4)))
-        for i, h in enumerate(p.headers):
-            p.layers.append(TextLayer(text="{" + h + "}", x=round(p.width / 2), y=round(p.height * (i + 1) / (n + 1)),
-                                      size=size, font=fonts.default_family()))
-        self.selected_id = p.layers[-1].id
-        self.refresh_layers()
-        self.build_props()
-        self.schedule_preview()
 
     def add_fixed_image(self):
         path = filedialog.askopenfilename(parent=self.root, title="Alege imaginea (logo, semnătură…)", filetypes=IMAGE_TYPES)
