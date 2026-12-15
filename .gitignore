@@ -5,3 +5,6 @@ __pycache__/
 # arhive și imagini generate cu aplicația
 *.zip
 *.zip.partial
+
+# scurtatura merge doar pe laptopul pe care a fost creata
+*.lnk
