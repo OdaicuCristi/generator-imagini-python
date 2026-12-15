@@ -1371,7 +1371,7 @@ class App:
         return ColorButton(parent, getattr(layer, attr), changed)
 
     def _pairs(self, parent, row, *pairs):
-        """Pune pe un rând perechi (etichetă, câmp): „X [800]   Y [545]”."""
+        """Pune pe un rând perechi (etichetă, câmp): „X [800]   Y [500]”."""
         px = self.px
         for k, (label, widget) in enumerate(pairs):
             ttk.Label(parent, text=label).grid(row=row, column=2 * k, sticky="w",

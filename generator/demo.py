@@ -43,7 +43,7 @@ def demo_template() -> Image.Image:
     family = _serif()
     d.text((W / 2, 200), "DIPLOMĂ", font=fonts.get_font(family, 120, bold=True), fill=brown, anchor="mm")
     d.text((W / 2, 385), "se acordă", font=fonts.get_font(family, 40, italic=True), fill=dark, anchor="mm")
-    d.line((380, 610, W - 380, 610), fill=gold, width=2)
+    d.line((380, 570, W - 380, 570), fill=gold, width=2)
 
     small = fonts.get_font(family, 30)
     for x, label in ((420, "Decan"), (W - 420, "Secretar")):
@@ -67,10 +67,10 @@ def demo_project() -> Project:
     p.headers, p.rows, p.delimiter, p.csv_name = data.headers, data.rows, data.delimiter, "exemplu.csv"
     p.export.pattern = "diploma_{NUME}"
     p.layers = [
-        TextLayer(text="{NUME}", x=800, y=545, font=family, size=88, bold=True, italic=True,
+        TextLayer(text="{NUME}", x=800, y=500, font=family, size=88, bold=True, italic=True,
                   color="#2b2118", max_width=1000, overflow="shrink"),
         TextLayer(text="pentru rezultatele obținute la disciplina {DISCIPLINA}", x=800, y=700, font=family,
                   size=38, italic=True, color="#5b4a33", max_width=1300, overflow="shrink"),
-        TextLayer(text="Nota {NOTA}", x=800, y=790, font=family, size=56, bold=True, color="#9a3412"),
+        TextLayer(text="Nota {NOTA}", x=800, y=800, font=family, size=56, bold=True, color="#9a3412"),
     ]
     return p
