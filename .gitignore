@@ -1,0 +1,7 @@
+# fișiere generate automat de Python la rulare
+__pycache__/
+*.pyc
+
+# arhive și imagini generate cu aplicația
+*.zip
+*.zip.partial
