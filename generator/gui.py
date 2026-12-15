@@ -39,8 +39,6 @@ ADJUST_DEFS = [
     ("contrast", "Contrast", 0, 200, "%"),
     ("saturation", "Saturație", 0, 200, "%"),
     ("grayscale", "Alb-negru", 0, 100, "%"),
-    ("sepia", "Sepia", 0, 100, "%"),
-    ("hue", "Nuanță", -180, 180, "°"),
     ("blur", "Estompare", 0, 20, "px"),
 ]
 # (valoarea din model, eticheta din listă)

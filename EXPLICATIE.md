@@ -82,7 +82,7 @@ class TextLayer:
   - luată din CSV (`source="column"`): fiecare rând are poza lui.
 
   Mai are mărimea (`w`, `h`), forma (dreptunghi / rotunjit / cerc), chenarul și opacitatea.
-- **`Adjust`** — ajustările template-ului (luminozitate, contrast, sepia…).
+- **`Adjust`** — ajustările template-ului (luminozitate, contrast, alb-negru…).
 - **`ExportCfg`** — setările de export: tiparul numelor, formatul, calitatea, mărimea.
 - **`Project`** — totul la un loc: template-ul, lista de elemente, datele din CSV, pozele încărcate.
 
@@ -182,8 +182,6 @@ Fila **2 · Template**:
 |---|---|
 | Luminozitate, Contrast, Saturație | `ImageEnhance.Brightness / Contrast / Color(...).enhance(valoare / 100)` |
 | Alb-negru | imaginea gri, amestecată cu originalul (`Image.blend`) după procent |
-| Sepia | o **matrice de culoare** aplicată fiecărui pixel, apoi amestecată după procent |
-| Nuanță | trecere în HSV și rotirea canalului H (nuanța) |
 | Estompare | `ImageFilter.GaussianBlur` |
 
 - **Chenarul** e un dreptunghi desenat pe marginea imaginii, cu grosimea și culoarea alese.

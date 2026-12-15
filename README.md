@@ -40,7 +40,7 @@ Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
    - **Tabel nou…** creează un tabel gol, fără fișier CSV.
 2. **Template**
    - Alegi o imagine (PNG, JPG, WEBP…) sau creezi o pânză goală.
-   - Ajustări disponibile: luminozitate, contrast, saturație, alb-negru, sepia, nuanță, estompare și chenar.
+   - Ajustări disponibile: luminozitate, contrast, saturație, alb-negru, estompare și chenar.
 3. **Elemente personalizate**
    - **Text**: scrii `{COLOANA}` în text (ex. `Nota {NOTA}`), iar la generare se înlocuiește cu valoarea din rând.
      - Opțiuni: font (inclusiv un fișier .ttf/.otf propriu), mărime, culoare, aliniere, îngroșat/cursiv/majuscule, rotație, opacitate, contur, umbră.

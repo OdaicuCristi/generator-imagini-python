@@ -138,16 +138,6 @@ def adjust_image(img: Image.Image, adj: Adjust, scale: float = 1.0) -> Image.Ima
     if adj.grayscale > 0:
         gray = ImageOps.grayscale(rgb).convert("RGB")
         rgb = Image.blend(rgb, gray, min(1.0, adj.grayscale / 100))
-    if adj.sepia > 0:
-        matrix = (0.393, 0.769, 0.189, 0,
-                  0.349, 0.686, 0.168, 0,
-                  0.272, 0.534, 0.131, 0)
-        rgb = Image.blend(rgb, rgb.convert("RGB", matrix), min(1.0, adj.sepia / 100))
-    if adj.hue:
-        h, s, v = rgb.convert("HSV").split()
-        shift = int(round(adj.hue / 360 * 256)) % 256
-        h = h.point(lambda p: (p + shift) % 256)
-        rgb = Image.merge("HSV", (h, s, v)).convert("RGB")
     if adj.blur > 0:
         rgb = rgb.filter(ImageFilter.GaussianBlur(adj.blur * scale))
     out = rgb.convert("RGBA")

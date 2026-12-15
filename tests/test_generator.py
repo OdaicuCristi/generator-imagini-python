@@ -220,7 +220,7 @@ class TestExportAndProject(unittest.TestCase):
     def test_project_roundtrip(self):
         p = demo_project()
         p.layers.append(ImageLayer(source="fixed", image=Image.new("RGBA", (30, 20), "red"), name="logo.png"))
-        p.adjust.sepia = 40
+        p.adjust.grayscale = 40
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "proiect.json"
             p.save(path)
@@ -229,7 +229,7 @@ class TestExportAndProject(unittest.TestCase):
             q = Project.load(path)
         self.assertEqual(q.template.size, p.template.size)
         self.assertEqual(q.rows, p.rows)
-        self.assertEqual(q.adjust.sepia, 40)
+        self.assertEqual(q.adjust.grayscale, 40)
         self.assertEqual([l.label() for l in q.layers], [l.label() for l in p.layers])
         self.assertEqual(q.layers[-1].image.size, (30, 20))
         r1, _ = Renderer().render(p, p.rows[0], scale=0.25)

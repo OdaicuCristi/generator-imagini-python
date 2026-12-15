@@ -140,8 +140,6 @@ class Adjust:
     contrast: float = 100
     saturation: float = 100
     grayscale: float = 0
-    sepia: float = 0
-    hue: float = 0
     blur: float = 0
 
     def is_default(self) -> bool:
