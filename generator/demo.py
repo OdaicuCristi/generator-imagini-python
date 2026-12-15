@@ -50,7 +50,12 @@ def demo_template() -> Image.Image:
         d.line((x - 150, 950, x + 150, 950), fill=gold, width=2)
         d.text((x, 985), label, font=small, fill=dark, anchor="mm")
 
-    d.ellipse((W / 2 - 85, 865, W / 2 + 85, 1035), fill=(176, 141, 87, 46), outline=gold, width=4)
+    # sigiliul: o culoare semitransparentă trebuie desenată pe un strat separat și apoi
+    # combinată (alpha_composite); desenată direct, ar înlocui pixelii și ar face o „gaură” transparentă
+    seal = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(seal).ellipse((W / 2 - 85, 865, W / 2 + 85, 1035), fill=(176, 141, 87, 46), outline=gold, width=4)
+    img.alpha_composite(seal)
+    d = ImageDraw.Draw(img)
     d.text((W / 2, 950), "2026", font=fonts.get_font(family, 26, bold=True), fill=brown, anchor="mm")
     return img
 

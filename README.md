@@ -22,15 +22,22 @@ Interfața grafică:
 python main.py
 ```
 
-Pentru o demonstrație rapidă: **Fișier → Încarcă exemplu** creează o diplomă cu 5 studenți.
+Pentru o demonstrație rapidă: butonul **Exemplu** din bara de sus creează o diplomă cu 5 studenți.
+
+Explicația detaliată a fiecărei funcții și a codului: [EXPLICATIE.md](EXPLICATIE.md).
 
 ## Cum se folosește
+
+Panoul din stânga are 4 file, în ordinea pașilor. Bara de sus are acțiunile principale:
+Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
 
 1. **Date (CSV)**
    - Prima linie conține numele coloanelor.
    - Separatorul (`,` `;` tab `|`) e detectat automat.
    - Codificarea poate fi UTF-8 sau Windows-1250 (CSV salvat din Excel), deci diacriticele se păstrează.
    - Un click pe un rând din tabel îl arată în previzualizare.
+   - Tabelul se poate modifica direct: **dublu-click pe o celulă** (Enter salvează, Tab trece la celula următoare, Esc renunță), **+ Rând**, **− Rând**, **Salvează CSV…**.
+   - **Tabel nou…** creează un tabel gol, fără fișier CSV.
 2. **Template**
    - Alegi o imagine (PNG, JPG, WEBP…) sau creezi o pânză goală.
    - Ajustări disponibile: luminozitate, contrast, saturație, alb-negru, sepia, nuanță, estompare și chenar.
@@ -49,13 +56,15 @@ Pentru o demonstrație rapidă: **Fișier → Încarcă exemplu** creează o dip
    - Formate: PNG, JPG, WEBP. Mărime: 50–200%.
    - Imaginile se generează într-o **arhivă ZIP** sau într-un **folder**. Generarea rulează în fundal, cu bară de progres și buton de anulare.
 
-**Fișier → Salvează proiect** păstrează într-un `.json`: template-ul, elementele, ajustările, datele CSV și căile pozelor.
+**Salvează** (bara de sus) păstrează într-un `.json`: template-ul, elementele, ajustările, datele CSV și căile pozelor.
 
 ### Scurtături
 
 | tastă | acțiune |
 |---|---|
+| Ctrl+Z / Ctrl+Y | anulează / refă |
 | săgeți (Shift: ×10) | mută elementul selectat |
+| Ctrl+D | duplică elementul selectat |
 | Delete | șterge elementul selectat |
 | Esc | deselectează |
 | PageUp / PageDown | rândul anterior / următor |
@@ -92,7 +101,9 @@ generator-imagini-python/
 ├── exemplu.csv             date de test
 ├── generator/
 │   ├── model.py            straturi (text, imagine), ajustări, proiect + salvare JSON
-│   ├── csvdata.py          citirea CSV (separator și codificare detectate automat)
+│   ├── csvdata.py          citirea și salvarea CSV (separator și codificare detectate automat)
+│   ├── history.py          istoricul pentru Anulează / Refă
+│   ├── theme.py            culorile și stilurile interfeței
 │   ├── fonts.py            găsirea fișierelor de font (Windows / Linux / macOS)
 │   ├── render.py           motorul de desenare cu Pillow
 │   ├── export.py           generarea tuturor imaginilor (ZIP sau folder)

@@ -12,9 +12,10 @@ from pathlib import Path
 from PIL import Image, ImageChops
 
 from generator.cli import main as cli_main
-from generator.csvdata import decode_bytes, detect_delimiter, parse_csv_text
+from generator.csvdata import decode_bytes, detect_delimiter, parse_csv_text, read_csv, write_csv
 from generator.demo import demo_project
 from generator.export import export_all, file_name_for, sanitize, unique_name
+from generator.history import History, capture, restore
 from generator.model import ImageLayer, Project, TextLayer
 from generator.render import Box, Renderer, layout_text, substitute
 
@@ -44,6 +45,18 @@ class TestCsv(unittest.TestCase):
     def test_encodings(self):
         self.assertEqual(decode_bytes("Ștefan".encode("utf-8-sig")), "Ștefan")
         self.assertEqual(decode_bytes("Ştefan".encode("cp1250")), "Ştefan")
+
+    def test_write_and_read_back(self):
+        headers = ["NUME", "NOTA"]
+        rows = [{"NUME": "Dumitrescu Ștefan", "NOTA": "10"}, {"NUME": 'Pop; "Ana"', "NOTA": "9,50"}]
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "date.csv"
+            write_csv(path, headers, rows, ";")
+            self.assertTrue(path.read_bytes().startswith(b"\xef\xbb\xbf"))  # BOM pentru Excel
+            d = read_csv(path)
+        self.assertEqual(d.headers, headers)
+        self.assertEqual(d.rows, rows)
+        self.assertEqual(d.delimiter, ";")
 
 
 class TestFields(unittest.TestCase):
@@ -118,6 +131,52 @@ class TestRender(unittest.TestCase):
         b = Box(x=100, y=100, rot=90, left=-50, top=-10, w=100, h=20)
         self.assertTrue(b.contains(100, 140))   # după rotire cu 90°, cutia e verticală
         self.assertFalse(b.contains(140, 100))
+
+
+class TestHistory(unittest.TestCase):
+    def test_undo_redo(self):
+        p = demo_project()
+        h = History()
+        h.reset(capture(p))
+        self.assertFalse(h.can_undo)
+        p.layers[0].x = 100
+        self.assertTrue(h.push(capture(p)))
+        self.assertFalse(h.push(capture(p)))  # aceeași stare nu se adaugă de două ori
+        p.rows[0]["NUME"] = "Alt nume"
+        h.push(capture(p))
+
+        restore(p, h.undo())
+        self.assertEqual(p.rows[0]["NUME"], "Popescu Ana")
+        self.assertEqual(p.layers[0].x, 100)
+        restore(p, h.undo())
+        self.assertEqual(p.layers[0].x, 800)
+        self.assertIsNone(h.undo())
+        restore(p, h.redo())
+        self.assertEqual(p.layers[0].x, 100)
+
+    def test_new_change_drops_redo_and_ids_survive(self):
+        p = demo_project()
+        ids = [l.id for l in p.layers]
+        h = History()
+        h.reset(capture(p))
+        p.layers[1].size = 10
+        h.push(capture(p))
+        restore(p, h.undo())
+        self.assertEqual([l.id for l in p.layers], ids)  # selecția rămâne valabilă după Anulează
+        p.layers[1].size = 20  # proiectul restaurat se poate modifica fără să strice istoricul
+        self.assertEqual(h.states[0].layers[1].size, 38)
+        h.push(capture(p))
+        self.assertFalse(h.can_redo)
+
+    def test_limit(self):
+        p = Project()
+        h = History(limit=3)
+        h.reset(capture(p))
+        for i in range(5):
+            p.border_width = i + 1
+            h.push(capture(p))
+        self.assertEqual(len(h.states), 3)
+        self.assertEqual(h.states[-1].border_width, 5)
 
 
 class TestExportAndProject(unittest.TestCase):

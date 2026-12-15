@@ -84,3 +84,14 @@ def decode_bytes(raw: bytes) -> str:
 
 def read_csv(path: Union[str, Path]) -> CsvData:
     return parse_csv_text(decode_bytes(Path(path).read_bytes()))
+
+
+def write_csv(path: Union[str, Path], headers: list, rows: list, delimiter: str = ";") -> None:
+    """Salvează tabelul în CSV. UTF-8 cu BOM, ca Excel să afișeze corect diacriticele."""
+    if delimiter not in CANDIDATES:
+        delimiter = ";"
+    with open(path, "w", encoding="utf-8-sig", newline="") as f:
+        writer = csv.writer(f, delimiter=delimiter)
+        writer.writerow(headers)
+        for r in rows:
+            writer.writerow([r.get(h, "") for h in headers])
