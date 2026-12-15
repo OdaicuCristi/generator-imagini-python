@@ -239,7 +239,7 @@ Pillow nu știe ce înseamnă „Arial”, are nevoie de **fișierul** fontului 
 ## 8. Imaginile și pozele din CSV (`render.py`)
 
 **Poze din CSV.** Exemplu: CSV-ul are o coloană `FOTO` cu valori ca `ana.jpg`.
-1. Utilizatorul încarcă pozele cu **Încarcă pozele…**.
+1. Utilizatorul încarcă pozele cu **Încarcă pozele…**, din proprietățile elementului „Poză din CSV”.
 2. Ele sunt ținute într-un dicționar după numele fișierului, scris cu litere mici (`Project.asset_keys`).
    Se păstrează și varianta fără extensie, ca `Ana.JPG`, `ana.jpg` și `ana` să găsească aceeași poză.
 3. La desenare, `layer_source` citește valoarea din coloană pentru rândul curent și caută poza.

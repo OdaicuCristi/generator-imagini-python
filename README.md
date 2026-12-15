@@ -47,7 +47,7 @@ Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
      - Cu o **lățime maximă**, un text prea lung fie se micșorează automat, fie trece pe rândul următor.
    - **+ Imagine**: un logo sau o semnătură, aceeași pe toate imaginile.
    - **+ Poză din CSV**: pentru fiecare rând se folosește poza al cărei nume de fișier apare într-o coloană (ex. `FOTO` = `ana.jpg`).
-     - Pozele se încarcă cu „Încarcă pozele pentru CSV…”.
+     - Pozele se încarcă din proprietățile elementului, cu „Încarcă pozele…”.
      - Forme: dreptunghi, colțuri rotunjite, cerc.
    - Elementele se **trag cu mouse-ul** direct pe imagine și se aliniază automat pe centru (ține Alt apăsat pentru poziționare liberă).
    - Imaginile se redimensionează din pătrățelul din colțul dreapta-jos.

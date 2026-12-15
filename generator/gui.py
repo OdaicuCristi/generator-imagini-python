@@ -478,11 +478,6 @@ class App:
         self.props.pack(fill="x")
         for c in (1, 3):
             self.props.columnconfigure(c, weight=1)
-
-        f = self._section(page, "Poze pentru CSV")
-        ttk.Button(f, text="Încarcă pozele…", command=self.load_assets).pack(fill="x")
-        self.assets_info = hint(f, "Numele fișierelor trebuie să apară într-o coloană din CSV (ex. ana.jpg).")
-        self.assets_info.pack(fill="x", pady=(px(6), 0))
         ttk.Frame(page, height=px(14)).pack()
 
     # ------------------------------------------------ fila 4: Export
@@ -1277,15 +1272,9 @@ class App:
                 ok += 1
             except Exception:
                 pass
-        self.refresh_assets_info()
         self.build_props()
         self.schedule_preview()
         self.set_status(f"{ok} poze încărcate.")
-
-    def refresh_assets_info(self):
-        n = self.project.asset_count()
-        self.assets_info.configure(text=f"{n} poze încărcate." if n else
-                                   "Numele fișierelor trebuie să apară într-o coloană din CSV (ex. ana.jpg).")
 
     # ------------------------------------------------------------ panoul de proprietăți
     def layer_changed(self):
@@ -1487,6 +1476,14 @@ class App:
                 headers.insert(0, layer.column)
             options = [(h, h) for h in headers] or [("", "—")]
             r = self._pairs(f, r, ("Coloana", self._choice(f, layer, "column", options)))
+            # pozele se încarcă de aici, pentru că doar elementele „Din CSV” au nevoie de ele
+            bf = ttk.Frame(f)
+            bf.grid(row=r, column=0, columnspan=4, sticky="ew", pady=self.px(3))
+            ttk.Button(bf, text="Încarcă pozele…", command=self.load_assets).pack(side="left")
+            n = self.project.asset_count()
+            hint(bf, f"{n} poze încărcate" if n else "ex. ana.jpg, cu numele scris în coloană").pack(
+                side="left", fill="x", expand=True, padx=(self.px(8), 0))
+            r += 1
         r = self._pairs(f, r, ("X", self._num(f, layer, "x")), ("Y", self._num(f, layer, "y")))
         r = self._pairs(f, r, ("Lățime", self._num(f, layer, "w", 1)), ("Înălțime", self._num(f, layer, "h", 1)))
         r = self._pairs(f, r, ("Încadrare", self._choice(f, layer, "fit", FIT)),
@@ -1712,7 +1709,6 @@ class App:
         self.refresh_name_chips()
         self.refresh_nav()
         self.refresh_layers()
-        self.refresh_assets_info()
         self.build_props()
         self.schedule_preview()
 
