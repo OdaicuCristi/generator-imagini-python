@@ -283,7 +283,7 @@ Pașii pentru un proiect propriu:
    dacă pozele se numesc „Popescu Ana.jpg”, „Ionescu Mihai.jpg” etc.
 2. **+ Poză din CSV** adaugă elementul. Coloana e ghicită după nume (FOTO, POZA, IMAGINE…).
 3. **Încarcă pozele…** (în proprietățile elementului, sub „Coloana”): se selectează toate pozele deodată.
-4. Caseta arată imediat câte rânduri și-au găsit poza: „✓ Toate cele 5 rânduri au poză” sau, cu roșu,
+4. Sub buton apare imediat câte rânduri și-au găsit poza: „✓ Toate cele 5 rânduri au poză” sau, cu roșu,
    „Găsite: 4 din 5. Lipsesc: radu_nou.jpg” (`render.photo_report`).
 
 **Cum se potrivesc numele** (`render.find_photo` și `Project.asset_keys`):
