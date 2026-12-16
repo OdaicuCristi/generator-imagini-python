@@ -70,9 +70,13 @@ class TextLayer:
 
     kind = "text"
 
-    def label(self) -> str:
+    def title(self) -> str:
+        """Numele din lista de elemente."""
         first = self.text.split("\n")[0].strip()
-        return "T  " + (first or "(text gol)")
+        return first or "(text gol)"
+
+    def label(self) -> str:
+        return "T  " + self.title()
 
 
 @dataclass
@@ -97,10 +101,13 @@ class ImageLayer:
 
     kind = "image"
 
-    def label(self) -> str:
+    def title(self) -> str:
         if self.source == "column":
-            return "▣  poză din {" + (self.column or "?") + "}"
-        return "▣  " + (self.name or "Imagine")
+            return "poză din {" + (self.column or "?") + "}"
+        return self.name or "Imagine"
+
+    def label(self) -> str:
+        return "▣  " + self.title()
 
 
 Layer = Union[TextLayer, ImageLayer]

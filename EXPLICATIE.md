@@ -269,7 +269,9 @@ Pillow nu știe ce înseamnă „Arial”, are nevoie de **fișierul** fontului 
 1. Calculează scara la care încape template-ul în zona din dreapta:
    `s = min(lățime_zonă / lățime_template, înălțime_zonă / înălțime_template, 1)`.
 2. Cere de la `Renderer` imaginea rândului curent, la scara `s`.
-3. O pune pe un `Canvas` Tkinter, centrată, cu o umbră dedesubt.
+3. O pune pe un `Canvas` Tkinter, centrată. Dedesubt e un fundal închis cu puncte fine și o umbră moale
+   (un dreptunghi estompat cu `GaussianBlur`). Fundalul se desenează din nou doar când se schimbă mărimea
+   ferestrei, nu la fiecare mișcare a mouse-ului (`_stage_background` ține minte ultima variantă).
 4. Desenează peste ea conturul elementului selectat și liniile de aliniere.
 
 `schedule_preview` nu desenează imediat. Programează desenarea peste 10 ms și ignoră cererile
@@ -438,15 +440,32 @@ Structura ferestrei:
   - click pe un element din imagine → fila Elemente;
   - export fără CSV → fila Date;
   - pornirea generării → fila Export (acolo apare bara de progres).
+- **Cardurile**: fiecare secțiune din stânga (`_section`) e un card alb cu colțuri rotunjite, pe fundal gri.
+- **Lista de elemente** e un `ttk.Treeview` cu o singură coloană (nu un `Listbox`), pentru că permite
+  o iconiță pe fiecare rând și rânduri mai înalte. Iconițele (T, imagine, persoană, pensulă) sunt desenate
+  cu Pillow în `theme.layer_icon`. Fiecare rând are ca id chiar id-ul elementului.
 - **`ScrollFrame`**: un `Canvas` cu un `Frame` înăuntru. E metoda standard de a face derulabil un grup
-  de widget-uri în Tkinter. Bara de derulare apare doar când conținutul nu încape.
+  de widget-uri în Tkinter. Bara de derulare apare doar când conținutul nu încape, dar locul ei e
+  rezervat mereu: dacă ar îngusta conținutul când apare, textele s-ar rupe altfel pe rânduri, înălțimea
+  s-ar schimba și bara ar apărea și ar dispărea la nesfârșit.
+- **Indiciile gri** (`hint`) se rup pe rânduri după lățimea *părintelui*, din același motiv: dacă s-ar
+  rupe după propria lățime, ruperea le-ar schimba lățimea, care ar schimba ruperea… o buclă fără sfârșit.
 - **Ecranul gol**: fără template, în dreapta apar butoanele „Alege imaginea…” și „Încarcă exemplul”.
 - **`Tooltip`**: o fereastră mică fără bară de titlu (`overrideredirect`), afișată după 0,45 s
   deasupra unui buton.
 - **Tema** (`theme.py`):
-  - Pornește de la tema `clam` din `ttk`, singura care permite schimbarea culorilor la butoane, câmpuri și file.
+  - Pornește de la tema `clam` din `ttk`. Tk nu știe să deseneze colțuri rotunjite, așa că butoanele,
+    câmpurile, cardurile, filele, bifele, glisoarele și barele de derulare sunt **imagini desenate cu Pillow**
+    la pornire (de 4 ori mai mari, apoi micșorate, ca marginile să fie netede) și date lui `ttk` ca
+    „elemente imagine” (`style.element_create(nume, "image", ...)`).
+  - Fiecare element are câte o imagine pe stare: normal, sub mouse (`active`), apăsat (`pressed`),
+    dezactivat (`disabled`), selectat, cu focus. `ttk` o alege singur pe cea potrivită.
+  - **9-slice**: cu `border=r`, colțurile imaginii rămân neschimbate, iar mijlocul se repetă cât e nevoie,
+    deci o singură imagine merge pentru butoane de orice mărime. Mijlocul imaginilor e mare (60 px), ca
+    `ttk` să aibă puține bucăți de repetat; cu un mijloc de 2 px, fereastra se mișca vizibil mai greu.
+  - `style.layout(...)` spune din ce elemente e făcut un widget. Numele contează: glisorul trebuie să se
+    termine în `slider`, săgețile câmpului de numere în `uparrow` / `downarrow`, altfel `ttk` nu le găsește.
   - Toate culorile sunt definite într-un singur loc. Accentul violet `#5b5bd6` marchează butoanele principale și selecția.
-  - `style.map(...)` definește culorile pe stări: buton sub mouse (`active`), apăsat (`pressed`), dezactivat (`disabled`).
 - **Ecrane cu scalare** (125%, 150%):
   - `SetProcessDpiAwareness(1)` din `run()` face textul clar, nu încețoșat;
   - funcția `px()` mărește distanțele proporțional, ca aspectul să fie la fel pe orice ecran.

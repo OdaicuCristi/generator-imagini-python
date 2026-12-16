@@ -22,7 +22,7 @@ import tkinter as tk
 from pathlib import Path
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from PIL import Image, ImageTk
+from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
 from . import fonts, theme
 from .csvdata import read_csv, write_csv
@@ -63,10 +63,17 @@ class ScrollFrame(ttk.Frame):
     """Un cadru cu bară de derulare verticală (conținutul fiecărei file din stânga)."""
 
     def __init__(self, master):
-        super().__init__(master)
-        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, bg=PANEL)
-        self.vbar = ttk.Scrollbar(self, orient="vertical", command=self.canvas.yview)
-        self.inner = ttk.Frame(self.canvas)
+        super().__init__(master, style="Page.TFrame")
+        self.canvas = tk.Canvas(self, highlightthickness=0, borderwidth=0, bg=theme.BG)
+        # bara de derulare are mereu locul ei rezervat (o fâșie îngustă în dreapta). Dacă ar ocupa loc doar
+        # când apare, conținutul s-ar îngusta, textele s-ar rupe altfel pe rânduri, înălțimea s-ar schimba
+        # și bara ar apărea și dispărea la nesfârșit.
+        self.gutter = ttk.Frame(self, style="Page.TFrame", width=theme.font_px())
+        self.gutter.pack(side="right", fill="y")
+        self.gutter.pack_propagate(False)
+        self.vbar = ttk.Scrollbar(self.gutter, orient="vertical", command=self.canvas.yview,
+                                  style="Page.Vertical.TScrollbar")
+        self.inner = ttk.Frame(self.canvas, style="Page.TFrame")
         self.window = self.canvas.create_window((0, 0), window=self.inner, anchor="nw")
         self.canvas.configure(yscrollcommand=self.vbar.set)
         self.canvas.pack(side="left", fill="both", expand=True)
@@ -88,7 +95,7 @@ class ScrollFrame(ttk.Frame):
         """Bara de derulare apare doar când conținutul nu încape."""
         needed = self.inner.winfo_reqheight() > self.canvas.winfo_height() > 1
         if needed and not self.vbar.winfo_ismapped():
-            self.vbar.pack(side="right", fill="y", before=self.canvas)
+            self.vbar.pack(fill="both", expand=True)
         elif not needed and self.vbar.winfo_ismapped():
             self.vbar.pack_forget()
             self.canvas.yview_moveto(0)
@@ -202,8 +209,22 @@ class BlankDialog(simpledialog.Dialog):
 def hint(parent, text: str = "") -> ttk.Label:
     """O etichetă gri, mică, al cărei text se rupe pe rânduri după lățimea panoului."""
     lbl = ttk.Label(parent, text=text, style="Hint.TLabel", justify="left")
-    lbl.bind("<Configure>", lambda e: lbl.configure(wraplength=max(50, e.width - 4)))
+
+    lbl.bind("<Map>", lambda e: _rewrap(lbl), add="+")
+    if not hasattr(parent, "_hints"):  # o singură legătură pe părinte, oricâte indicii conține
+        parent._hints = []
+        parent.bind("<Configure>", lambda e: [_rewrap(h) for h in parent._hints], add="+")
+    parent._hints = [h for h in parent._hints if h.winfo_exists()] + [lbl]
     return lbl
+
+
+def _rewrap(lbl) -> None:
+    """Lățimea de rupere se ia de la părinte (care nu depinde de etichetă), nu de la etichetă: altfel
+    ruperea pe rânduri schimbă lățimea etichetei, care schimbă ruperea… și interfața intră într-o buclă."""
+    if lbl.winfo_exists():
+        w = max(50, lbl.master.winfo_width() - lbl.winfo_x() - 4)
+        if int(str(lbl.cget("wraplength")) or 0) != w:
+            lbl.configure(wraplength=w)
 
 
 def fmt_num(v) -> str:
@@ -297,7 +318,7 @@ class App:
 
         paned = ttk.PanedWindow(self.root, orient="horizontal")
         paned.pack(fill="both", expand=True)
-        left = ttk.Frame(paned)
+        left = ttk.Frame(paned, style="Page.TFrame")
         self.tabs = ttk.Notebook(left)
         self.tabs.pack(fill="both", expand=True)
         self.pages = {}
@@ -350,19 +371,20 @@ class App:
     def _section(self, parent, title: str, first: bool = False, action=None):
         """Un bloc din panoul din stânga: titlu (+ un link opțional în dreapta) și conținutul lui."""
         px = self.px
-        if not first:
-            ttk.Separator(parent).pack(fill="x", padx=px(14), pady=(px(14), 0))
-        head = ttk.Frame(parent)
-        head.pack(fill="x", padx=px(14), pady=(px(12), px(6)))
+        card = ttk.Frame(parent, style="Card.TFrame", padding=(px(16), px(13), px(16), px(16)))
+        card.pack(fill="x", padx=px(12), pady=(px(4) if first else px(6), px(6)))
+        head = ttk.Frame(card)
+        head.pack(fill="x", pady=(0, px(10)))
         title_label = ttk.Label(head, text=title, style="Section.TLabel")
         title_label.pack(side="left")
         if action:
             text, cmd = action
             ttk.Button(head, text=text, style="Link.TButton", command=cmd).pack(side="right")
-        body = ttk.Frame(parent)
-        body.pack(fill="x", padx=px(14))
+        body = ttk.Frame(card)
+        body.pack(fill="x")
         body.columnconfigure(0, weight=1)
         body.title_label = title_label
+        body.card = card
         return body
 
     # ------------------------------------------------ fila 1: Date
@@ -378,7 +400,7 @@ class App:
         self.csv_info.pack(fill="x", pady=(px(6), 0))
 
         f = self._section(page, "Tabel")
-        border = ttk.Frame(f, style="Border.TFrame", padding=1)
+        border = ttk.Frame(f, style="Box.TFrame", padding=px(4))
         border.pack(fill="x")
         self.tree = ttk.Treeview(border, show="headings", height=9, selectmode="browse")
         ys = ttk.Scrollbar(border, orient="vertical", command=self.tree.yview)
@@ -436,32 +458,32 @@ class App:
         ttk.Label(b, text="Culoare").pack(side="left", padx=(px(8), px(8)))
         self.border_color = ColorButton(b, "#1f2937", self._on_border_color)
         self.border_color.pack(side="left", ipady=px(2))
-        ttk.Frame(page, height=px(14)).pack()
+        ttk.Frame(page, height=px(14), style="Page.TFrame").pack()
 
     # ------------------------------------------------ fila 3: Elemente
     def _build_layers(self, page):
         px = self.px
         f = self._section(page, "Adaugă", first=True)
-        grid = ttk.Frame(f)
-        grid.pack(fill="x")
-        for c, (text, cmd) in enumerate((("+ Text", self.add_text), ("+ Imagine", self.add_fixed_image),
+        rows = [ttk.Frame(f), ttk.Frame(f)]
+        rows[0].pack(fill="x")
+        rows[1].pack(fill="x", pady=(px(6), 0))
+        for i, (text, cmd) in enumerate((("+ Text", self.add_text), ("+ Imagine", self.add_fixed_image),
                                          ("+ Poză din CSV", self.add_column_photo))):
-            grid.columnconfigure(c, weight=1, uniform="add")
-            ttk.Button(grid, text=text, command=cmd).grid(row=0, column=c, sticky="ew",
-                                                          padx=(0 if c == 0 else px(3), 0 if c == 2 else px(3)))
+            ttk.Button(rows[i // 2], text=text, command=cmd).pack(
+                side="left", fill="x", expand=True, padx=(0, px(3)) if i % 2 == 0 else (px(3), 0))
 
         f = self._section(page, "Elemente")
         lf = ttk.Frame(f)
         lf.pack(fill="x")
-        border = ttk.Frame(lf, style="Border.TFrame", padding=1)
+        border = ttk.Frame(lf, style="Box.TFrame", padding=px(4))
         border.pack(side="left", fill="both", expand=True)
-        inner = tk.Frame(border, bg=FIELD, padx=px(4), pady=px(4))
-        inner.pack(fill="both", expand=True)
-        self.layer_list = tk.Listbox(inner, height=6, activestyle="none", exportselection=False, relief="flat",
-                                     bd=0, highlightthickness=0, font=theme.font("base"), bg=FIELD, fg=TEXT,
-                                     selectbackground=theme.ACCENT_LIGHT, selectforeground=ACCENT)
+        # lista e un Treeview cu o singură coloană: permite iconițe și rânduri mai înalte decât un Listbox
+        self.layer_list = ttk.Treeview(border, show="tree", height=6, selectmode="browse", style="Layers.Treeview")
+        self.layer_list.column("#0", stretch=True, width=px(200))
+        self.layer_list.tag_configure("hidden", foreground="#9ca3af")
         self.layer_list.pack(fill="both", expand=True)
-        self.layer_list.bind("<<ListboxSelect>>", self._on_list_select)
+        self.layer_list.bind("<<TreeviewSelect>>", self._on_list_select)
+        self.layer_icons = {k: theme.layer_icon(self.root, k, px(20)) for k in ("text", "image", "photo", "draw")}
         bf = ttk.Frame(lf)
         bf.pack(side="left", fill="y", padx=(px(4), 0))
         for text, tip, cmd in (("↑", "Mută deasupra", lambda: self.move_layer(1)),
@@ -478,7 +500,7 @@ class App:
         self.props.pack(fill="x")
         for c in (1, 3):
             self.props.columnconfigure(c, weight=1)
-        ttk.Frame(page, height=px(14)).pack()
+        ttk.Frame(page, height=px(14), style="Page.TFrame").pack()
 
     # ------------------------------------------------ fila 4: Export
     def _build_export(self, page):
@@ -525,7 +547,7 @@ class App:
         self.progress_label = ttk.Label(self.export_box, width=9, anchor="e", style="Muted.TLabel")
         self.progress_label.pack(side="left", padx=px(6))
         ttk.Button(self.export_box, text="Anulează", command=self.export_cancel.set).pack(side="left")
-        ttk.Frame(page, height=px(14)).pack()
+        ttk.Frame(page, height=px(14), style="Page.TFrame").pack()
 
     # ------------------------------------------------ previzualizarea (dreapta)
     def _build_stage(self, parent):
@@ -564,8 +586,9 @@ class App:
                  font=theme.font("base")).pack(pady=(px(4), px(14)))
         row = tk.Frame(self.empty, bg=STAGE)
         row.pack()
-        ttk.Button(row, text="Alege imaginea…", style="Accent.TButton", command=self.choose_template).pack(side="left")
-        ttk.Button(row, text="Încarcă exemplul", command=self.load_demo).pack(side="left", padx=(px(8), 0))
+        ttk.Button(row, text="Alege imaginea…", style="Stage.Accent.TButton", command=self.choose_template).pack(side="left")
+        ttk.Button(row, text="Încarcă exemplul", style="Stage.TButton", command=self.load_demo).pack(
+            side="left", padx=(px(8), 0))
 
     def _bind_keys(self):
         r = self.root
@@ -700,11 +723,30 @@ class App:
         ox, oy = (cw - img.width) / 2, (ch - img.height) / 2
         self.offset = (ox, oy)
         self.photo = ImageTk.PhotoImage(img)
-        d = self.px(6)
-        cv.create_rectangle(ox + d, oy + d, ox + img.width + d, oy + img.height + d, fill=STAGE_SHADOW, outline="")
+        cv.create_image(0, 0, image=self._stage_background(cw, ch, round(ox), round(oy), img.width, img.height),
+                        anchor="nw")
         cv.create_image(ox, oy, image=self.photo, anchor="nw")
         self.zoom_label.configure(text=f"{p.width} × {p.height} px · {round(s * 100)}%")
         self._draw_overlay()
+
+    def _stage_background(self, cw, ch, ox, oy, iw, ih):
+        """Fundalul previzualizării: puncte fine și o umbră moale sub imagine.
+        Se desenează doar când se schimbă mărimea sau poziția (la tragerea elementelor rămâne aceeași)."""
+        key = (cw, ch, ox, oy, iw, ih)
+        if getattr(self, "_bg_key", None) != key:
+            bg = Image.new("RGB", (cw, ch), STAGE)
+            d = ImageDraw.Draw(bg)
+            step, r = self.px(22), max(1, self.px(1))
+            for y in range(step // 2, ch, step):
+                for x in range(step // 2, cw, step):
+                    d.ellipse((x - r, y - r, x + r, y + r), fill=theme.STAGE_DOT)
+            blur = self.px(14)
+            shadow = Image.new("L", (iw + 4 * blur, ih + 4 * blur), 0)
+            ImageDraw.Draw(shadow).rectangle((2 * blur, 2 * blur, 2 * blur + iw, 2 * blur + ih), fill=150)
+            shadow = shadow.filter(ImageFilter.GaussianBlur(blur / 2))
+            bg.paste(Image.new("RGB", shadow.size, STAGE_SHADOW), (ox - 2 * blur, oy - 2 * blur + self.px(6)), shadow)
+            self._bg_key, self._bg_photo = key, ImageTk.PhotoImage(bg)
+        return self._bg_photo
 
     def _to_screen(self, x, y):
         """Din pixeli de template în pixeli de Canvas."""
@@ -1240,25 +1282,40 @@ class App:
         self.build_props()
         self.schedule_preview()
 
+    @staticmethod
+    def _icon_kind(layer) -> str:
+        if isinstance(layer, TextLayer):
+            return "text"
+        if isinstance(layer, ImageLayer):
+            return "photo" if layer.source == "column" else "image"
+        return "draw"
+
+    def _list_text(self, layer) -> str:
+        return "  " + layer.title() + ("   · ascuns" if layer.hidden else "")
+
     def refresh_layers(self):
-        """Lista de elemente: primul din listă e cel desenat deasupra."""
-        lb = self.layer_list
-        lb.delete(0, "end")
-        self.list_ids = []
-        for layer in reversed(self.project.layers):
-            lb.insert("end", " " + layer.label() + ("   (ascuns)" if layer.hidden else ""))
-            if layer.hidden:
-                lb.itemconfigure("end", foreground="#9ca3af")
-            self.list_ids.append(layer.id)
-        if self.selected_id in self.list_ids:
-            i = self.list_ids.index(self.selected_id)
-            lb.selection_set(i)
-            lb.see(i)
+        """Lista de elemente: primul din listă e cel desenat deasupra. Fiecare rând are ca id id-ul elementului."""
+        tv = self.layer_list
+        self._syncing_list = True
+        try:
+            tv.delete(*tv.get_children())
+            self.list_ids = []
+            for layer in reversed(self.project.layers):
+                tv.insert("", "end", iid=layer.id, text=self._list_text(layer),
+                          image=self.layer_icons[self._icon_kind(layer)], tags=("hidden",) if layer.hidden else ())
+                self.list_ids.append(layer.id)
+            if self.selected_id in self.list_ids:
+                tv.selection_set(self.selected_id)
+                tv.see(self.selected_id)
+        finally:
+            self._syncing_list = False
 
     def _on_list_select(self, _e):
-        sel = self.layer_list.curselection()
+        if getattr(self, "_syncing_list", False):
+            return
+        sel = self.layer_list.selection()
         if sel:
-            self.select(self.list_ids[sel[0]])
+            self.select(sel[0])
 
     def load_assets(self):
         paths = filedialog.askopenfilenames(parent=self.root, title="Alege pozele (numele fișierelor trebuie să apară în CSV)",
@@ -1282,12 +1339,8 @@ class App:
         self.schedule_preview()
         layer = self.selected()
         if layer and layer.id in self.list_ids:
-            i = self.list_ids.index(layer.id)
-            label = " " + layer.label() + ("   (ascuns)" if layer.hidden else "")
-            if self.layer_list.get(i) != label:
-                self.layer_list.delete(i)
-                self.layer_list.insert(i, label)
-                self.layer_list.selection_set(i)
+            self.layer_list.item(layer.id, text=self._list_text(layer),
+                                 image=self.layer_icons[self._icon_kind(layer)])
 
     # Funcțiile de mai jos creează câte un câmp legat de un atribut al elementului:
     # când se schimbă câmpul, se schimbă atributul (și invers, prin _sync_prop_vars).
@@ -1388,11 +1441,14 @@ class App:
     def _text_props(self, layer: TextLayer):
         f = self.props
         px = self.px
-        txt = tk.Text(f, height=2, wrap="word", font=theme.font("base"), undo=True, relief="flat", bd=0,
-                      highlightthickness=1, highlightbackground=BORDER, highlightcolor=ACCENT,
-                      padx=px(6), pady=px(4), bg=FIELD, fg=TEXT, insertbackground=TEXT)
+        box = ttk.Frame(f, style="Box.TFrame", padding=px(5))
+        box.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(0, px(6)))
+        txt = tk.Text(box, height=2, wrap="word", font=theme.font("base"), undo=True, relief="flat", bd=0,
+                      highlightthickness=0, padx=px(4), pady=px(2), bg=FIELD, fg=TEXT, insertbackground=TEXT)
         txt.insert("1.0", layer.text)
-        txt.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(0, px(4)))
+        txt.pack(fill="both", expand=True)
+        txt.bind("<FocusIn>", lambda e: box.configure(style="BoxFocus.TFrame"), add="+")
+        txt.bind("<FocusOut>", lambda e: box.configure(style="Box.TFrame"), add="+")
 
         def on_text(_e=None):
             new = txt.get("1.0", "end-1c")
