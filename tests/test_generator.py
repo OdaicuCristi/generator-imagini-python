@@ -16,7 +16,7 @@ from generator.csvdata import decode_bytes, detect_delimiter, parse_csv_text, re
 from generator.demo import demo_project
 from generator.export import export_all, file_name_for, sanitize, unique_name
 from generator.history import History, capture, restore
-from generator.model import ImageLayer, Project, TextLayer
+from generator.model import DrawLayer, ImageLayer, Project, TextLayer, copy_layer
 from generator.render import Box, Renderer, layout_text, substitute
 
 
@@ -177,6 +177,55 @@ class TestHistory(unittest.TestCase):
             h.push(capture(p))
         self.assertEqual(len(h.states), 3)
         self.assertEqual(h.states[-1].border_width, 5)
+
+
+class TestDrawing(unittest.TestCase):
+    def setUp(self):
+        self.p = Project(template=Image.new("RGBA", (400, 300), "white"))
+        self.d = DrawLayer(strokes=[{"color": "#ff0000", "width": 10, "points": [100, 100, 200, 150]}])
+        self.p.layers = [self.d]
+
+    def test_bounds_include_line_width(self):
+        self.assertEqual(self.d.bounds(), (95, 95, 205, 155))
+        self.assertIsNone(DrawLayer().bounds())
+
+    def test_render_draws_red_line_and_box(self):
+        img, boxes = Renderer().render(self.p, None)
+        r, g, b, _ = img.getpixel((150, 125))  # mijlocul liniei
+        self.assertGreater(r, 200)
+        self.assertLess(g, 60)
+        self.assertEqual(img.getpixel((50, 250))[:3], (255, 255, 255))
+        self.assertTrue(boxes[self.d.id].contains(150, 125))
+
+    def test_moving_moves_the_whole_drawing(self):
+        self.d.x, self.d.y = 100, 100
+        img, _ = Renderer().render(self.p, None)
+        self.assertGreater(img.getpixel((250, 225))[0], 200)
+        self.assertEqual(img.getpixel((150, 125))[:3], (255, 255, 255))
+
+    def test_empty_drawing_has_no_box(self):
+        self.p.layers = [DrawLayer()]
+        _, boxes = Renderer().render(self.p, None)
+        self.assertEqual(boxes, {})
+
+    def test_copy_and_history_are_independent(self):
+        c = copy_layer(self.d)
+        c.strokes[0]["points"][0] = 0
+        self.assertEqual(self.d.strokes[0]["points"][0], 100)
+        h = History()
+        h.reset(capture(self.p))
+        self.d.strokes = self.d.strokes + [{"color": "#000000", "width": 4, "points": [10, 10]}]
+        h.push(capture(self.p))
+        restore(self.p, h.undo())
+        self.assertEqual(len(self.p.layers[0].strokes), 1)
+
+    def test_save_and_load(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "p.json"
+            self.p.save(path)
+            q = Project.load(path)
+        self.assertIsInstance(q.layers[0], DrawLayer)
+        self.assertEqual(q.layers[0].strokes, self.d.strokes)
 
 
 class TestExportAndProject(unittest.TestCase):

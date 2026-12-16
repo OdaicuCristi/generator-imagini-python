@@ -110,7 +110,46 @@ class ImageLayer:
         return "▣  " + self.title()
 
 
-Layer = Union[TextLayer, ImageLayer]
+@dataclass
+class DrawLayer:
+    """Un desen făcut cu pensula, direct pe pânză. E la fel pe toate imaginile generate.
+
+    Fiecare linie trasă cu mouse-ul e un dicționar {"color", "width", "points"}, unde `points` e o listă
+    plată [x0, y0, x1, y1, …] în pixeli de template, relativ la (x, y). La început x = y = 0; când muți
+    tot desenul se schimbă doar x și y, nu fiecare punct.
+    Lista `strokes` nu se modifică pe loc, ci se înlocuiește (strokes = strokes + [linie nouă]):
+    așa copiile din istoric (Anulează) nu se schimbă odată cu desenul.
+    """
+    name: str = "Desen"
+    x: float = 0
+    y: float = 0
+    strokes: list = field(default_factory=list)
+    opacity: float = 1.0
+    hidden: bool = False
+    id: str = field(default_factory=new_id)
+
+    kind = "draw"
+
+    def title(self) -> str:
+        n = len(self.strokes)
+        return f"{self.name or 'Desen'} · {n} {'linie' if n == 1 else 'linii'}"
+
+    def label(self) -> str:
+        return "✎  " + self.title()
+
+    def bounds(self):
+        """(stânga, sus, dreapta, jos) ale tuturor liniilor, relativ la (x, y), sau None dacă e gol."""
+        box = None
+        for st in self.strokes:
+            pts, r = st["points"], st["width"] / 2
+            xs, ys = pts[0::2], pts[1::2]
+            b = (min(xs) - r, min(ys) - r, max(xs) + r, max(ys) + r)
+            box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+        return box
+
+
+Layer = Union[TextLayer, ImageLayer, DrawLayer]
+LAYER_TYPES = {"text": TextLayer, "image": ImageLayer, "draw": DrawLayer}
 
 
 def layer_to_dict(layer: Layer) -> dict:
@@ -126,7 +165,7 @@ def layer_to_dict(layer: Layer) -> dict:
 
 def layer_from_dict(d: dict) -> Layer:
     kind = d.get("type")
-    cls = TextLayer if kind == "text" else ImageLayer if kind == "image" else None
+    cls = LAYER_TYPES.get(kind)
     if cls is None:
         raise ValueError(f"Tip de element necunoscut: {kind!r}")
     allowed = {f.name for f in fields(cls)} - {"id", "image"}
@@ -137,6 +176,8 @@ def layer_from_dict(d: dict) -> Layer:
 
 
 def copy_layer(layer: Layer) -> Layer:
+    if isinstance(layer, DrawLayer):  # liniile se copiază și ele, ca cele două desene să fie independente
+        return replace(layer, id=new_id(), strokes=[dict(st, points=list(st["points"])) for st in layer.strokes])
     return replace(layer, id=new_id())
 
 

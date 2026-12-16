@@ -347,6 +347,36 @@ def changed(*_):
 
 ---
 
+### 9.6 Desenul cu pensula (`DrawLayer`)
+
+Butonul **✎ Desen** adaugă un element nou, gol, și pornește pensula.
+
+- **Ce se salvează.** Fiecare linie trasă cu mouse-ul e un dicționar:
+  ```python
+  {"color": "#e11d48", "width": 8, "points": [x0, y0, x1, y1, ...]}
+  ```
+  Punctele sunt în pixeli de template, relativ la `(layer.x, layer.y)`. La început `x = y = 0`;
+  în modul **Mută** se schimbă doar `x` și `y`, iar toate liniile se mută împreună.
+- **În timpul tragerii** (`_on_press` → `_on_drag` → `_on_release`):
+  - punctele se adună în `self.drag["pts"]` și linia se desenează direct pe `Canvas` (`_show_stroke`), fără
+    Pillow, ca să fie fluidă;
+  - un punct nou se adaugă doar dacă mouse-ul s-a mișcat măcar 1,5 pixeli, deci liniile nu au mii de puncte;
+  - la eliberarea mouse-ului linia intră în desen: `layer.strokes = layer.strokes + [linie]`.
+- **De ce `strokes + [linie]` și nu `strokes.append(linie)`.** Istoricul (Anulează) păstrează copii ale
+  elementelor făcute cu `replace()`, care copiază doar „primul nivel”: copia și desenul ar avea *aceeași*
+  listă. Cu `append`, linia nouă ar apărea și în copia veche din istoric, iar Anulează n-ar mai șterge nimic.
+  Înlocuind lista, copia veche rămâne neatinsă.
+- **Radiera** (`_erase_at`) șterge liniile întregi care au un punct aproape de mouse (distanța cu
+  `math.hypot`), tot prin înlocuirea listei.
+- **Desenarea** (`render.draw_strokes`):
+  - se calculează dreptunghiul care cuprinde toate liniile (`DrawLayer.bounds`, cu jumătate din grosime în plus);
+  - liniile se desenează cu `ImageDraw.line(..., joint="curve")`, plus câte un cerc la capete, ca să fie rotunjite;
+  - `ImageDraw` nu netezește marginile, așa că desenul se face de 3 ori mai mare și apoi se micșorează (LANCZOS);
+  - un desen gol nu are cutie (`Box`), deci nu poate fi selectat din greșeală cu un click pe imagine.
+- **Esc** oprește pensula (trece în modul Mută); a doua apăsare deselectează elementul.
+
+---
+
 ## 10. Anulează / Refă (`history.py`)
 
 Istoricul e o **listă de stări** plus o poziție în ea:

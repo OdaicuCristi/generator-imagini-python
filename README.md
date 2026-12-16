@@ -49,6 +49,8 @@ Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
    - **+ Poză din CSV**: pentru fiecare rând se folosește poza al cărei nume de fișier apare într-o coloană (ex. `FOTO` = `ana.jpg`).
      - Pozele se încarcă din proprietățile elementului, cu „Încarcă pozele…”.
      - Forme: dreptunghi, colțuri rotunjite, cerc.
+   - **✎ Desen**: desenezi cu mouse-ul direct pe imagine (pensulă cu culoare și grosime, radieră, mutare).
+     Desenul apare la fel pe toate imaginile generate, de exemplu o semnătură sau o bifă.
    - Elementele se **trag cu mouse-ul** direct pe imagine și se aliniază automat pe centru (ține Alt apăsat pentru poziționare liberă).
    - Imaginile se redimensionează din pătrățelul din colțul dreapta-jos.
 4. **Export**
@@ -66,7 +68,7 @@ Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
 | săgeți (Shift: ×10) | mută elementul selectat |
 | Ctrl+D | duplică elementul selectat |
 | Delete | șterge elementul selectat |
-| Esc | deselectează |
+| Esc | oprește pensula; a doua oară deselectează |
 | PageUp / PageDown | rândul anterior / următor |
 | Ctrl+O / Ctrl+S | deschide / salvează proiectul |
 

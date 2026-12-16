@@ -20,7 +20,7 @@ from typing import Optional
 from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageEnhance, ImageFilter, ImageOps
 
 from . import fonts
-from .model import Adjust, ImageLayer, Project, TextLayer
+from .model import Adjust, DrawLayer, ImageLayer, Project, TextLayer
 
 LANCZOS = Image.Resampling.LANCZOS
 BICUBIC = Image.Resampling.BICUBIC
@@ -271,6 +271,39 @@ def draw_text_layer(canvas: Image.Image, layer: TextLayer, row: Optional[dict], 
     return Box(layer.x, layer.y, layer.rotation or 0, left / scale, -block_h / 2 / scale, block_w / scale, block_h / scale)
 
 
+# ---------------------------------------------------------------- desen cu pensula
+def draw_strokes(canvas: Image.Image, layer: DrawLayer, scale: float) -> Optional[Box]:
+    """Desenează liniile unui DrawLayer. Întoarce None dacă desenul e încă gol."""
+    bounds = layer.bounds()
+    if bounds is None:
+        return None
+    left, top, right, bottom = bounds
+    w = max(1, math.ceil((right - left) * scale))
+    h = max(1, math.ceil((bottom - top) * scale))
+    # desenăm de k ori mai mare și micșorăm, ca marginile liniilor să fie netede (ImageDraw nu face antialiasing)
+    k = 3
+    while k > 1 and w * h * k * k > 36_000_000:
+        k -= 1
+    img = Image.new("RGBA", (w * k, h * k), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    f = scale * k
+    for st in layer.strokes:
+        pts = st["points"]
+        xy = [((pts[i] - left) * f, (pts[i + 1] - top) * f) for i in range(0, len(pts) - 1, 2)]
+        width = max(1.0, st["width"] * f)
+        color = rgba(st["color"])
+        if len(xy) > 1:
+            d.line(xy, fill=color, width=int(round(width)), joint="curve")  # joint="curve": colțuri rotunjite
+        r = width / 2
+        for cx, cy in (xy[0], xy[-1]):  # capete rotunde (și un punct, dacă linia are un singur punct)
+            d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=color)
+    if k > 1:
+        img = img.resize((w, h), LANCZOS)
+    img = set_opacity(img, layer.opacity)
+    paste(canvas, img, (layer.x + left) * scale, (layer.y + top) * scale)
+    return Box(layer.x, layer.y, 0, left, top, right - left, bottom - top)
+
+
 # ---------------------------------------------------------------- imagini
 class Renderer:
     """Desenează proiectul. Păstrează în memorie (cache) template-ul ajustat și pozele redimensionate,
@@ -374,6 +407,10 @@ class Renderer:
                 continue
             if isinstance(layer, TextLayer):
                 boxes[layer.id] = draw_text_layer(canvas, layer, row, scale)
+            elif isinstance(layer, DrawLayer):
+                box = draw_strokes(canvas, layer, scale)
+                if box is not None:  # un desen gol nu are cutie, deci nu poate fi selectat cu mouse-ul
+                    boxes[layer.id] = box
             else:
                 boxes[layer.id] = self.draw_image_layer(canvas, project, layer, row, scale, preview)
         return canvas, boxes

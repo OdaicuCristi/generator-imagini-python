@@ -12,6 +12,7 @@ același motor folosit și la export, deci ce vezi e exact ce se generează.
 """
 from __future__ import annotations
 
+import math
 import os
 import queue
 import re
@@ -29,7 +30,7 @@ from .csvdata import read_csv, write_csv
 from .demo import demo_project
 from .export import FORMATS, export_all, file_name_for, render_row
 from .history import History, capture, restore
-from .model import Adjust, ImageLayer, Project, TextLayer, copy_layer, open_image
+from .model import Adjust, DrawLayer, ImageLayer, Project, TextLayer, copy_layer, open_image
 from .render import Renderer
 from .theme import ACCENT, BORDER, FIELD, GUIDE, MUTED, PANEL, STAGE, STAGE_SHADOW, STAGE_TEXT, TEXT
 
@@ -56,6 +57,8 @@ SHIFT = 0x0001
 ALT = 0x20000 if sys.platform.startswith("win") else 0x0008
 
 CHECKPOINT_DELAY = 400  # ms după ultima modificare până se salvează un pas în istoric
+# culorile rapide ale pensulei
+BRUSH_COLORS = ["#111827", "#ffffff", "#e11d48", "#f59e0b", "#16a34a", "#2563eb", "#7c3aed", "#9a3412"]
 
 
 # ---------------------------------------------------------------- widget-uri ajutătoare
@@ -276,6 +279,10 @@ class App:
         self.export_cancel = threading.Event()
         self.export_queue: queue.Queue = queue.Queue()
         self.exporting = False
+        # pensula: modul („pen” = desenează, „eraser” = șterge linii, „move” = mută tot desenul), culoarea, grosimea
+        self.brush_mode = "pen"
+        self.brush_color = "#e11d48"
+        self.brush_size = 8
 
         self._setup_window()
         self._build_ui()
@@ -468,7 +475,7 @@ class App:
         rows[0].pack(fill="x")
         rows[1].pack(fill="x", pady=(px(6), 0))
         for i, (text, cmd) in enumerate((("+ Text", self.add_text), ("+ Imagine", self.add_fixed_image),
-                                         ("+ Poză din CSV", self.add_column_photo))):
+                                         ("+ Poză din CSV", self.add_column_photo), ("✎ Desen", self.add_drawing))):
             ttk.Button(rows[i // 2], text=text, command=cmd).pack(
                 side="left", fill="x", expand=True, padx=(0, px(3)) if i % 2 == 0 else (px(3), 0))
 
@@ -761,10 +768,17 @@ class App:
             else:
                 (x0, y0), (x1, y1) = self._to_screen(0, p.height / 2), self._to_screen(p.width, p.height / 2)
             cv.create_line(x0, y0, x1, y1, fill=GUIDE, dash=(6, 4), width=self.px(1.5))
+        if self.drag and self.drag["mode"] == "paint":
+            self.drag["item"] = None
+            self._show_stroke()
         layer = self.selected()
         if not layer or layer.hidden or layer.id not in self.boxes:
             return
         b = self.boxes[layer.id]
+        if self._brush_active():  # cât timp desenezi, desenul are doar un contur punctat, fără mânere
+            pts = [c for pt in b.corners(4 / self.preview_scale) for c in self._to_screen(*pt)]
+            cv.create_polygon(pts, outline="#9ca3af", fill="", dash=(4, 4), width=self.px(1))
+            return
         pts = [c for pt in b.corners(4 / self.preview_scale) for c in self._to_screen(*pt)]
         cv.create_polygon(pts, outline="white", fill="", width=self.px(3.5))
         cv.create_polygon(pts, outline=ACCENT, fill="", width=self.px(1.5))
@@ -775,6 +789,44 @@ class App:
         if isinstance(layer, ImageLayer):  # colțul dreapta-jos e „mânerul” de redimensionare
             hx, hy, r = pts[4], pts[5], self.px(6)
             cv.create_rectangle(hx - r, hy - r, hx + r, hy + r, fill=ACCENT, outline="white", width=self.px(1.5))
+
+    def _show_stroke(self):
+        """Linia trasă acum, desenată direct pe Canvas (rapid), până la eliberarea mouse-ului."""
+        cv, d = self.cv, self.drag
+        pts = d["pts"]
+        screen = [c for i in range(0, len(pts), 2) for c in self._to_screen(pts[i], pts[i + 1])]
+        width = max(1.0, self.brush_size * self.preview_scale)
+        if len(screen) == 2:  # un singur punct: o linie de lungime 0 nu se vede, deci desenăm un cerc
+            x0, y0 = screen
+            screen = [x0, y0, x0 + 0.01, y0]
+        if d["item"] is None:
+            d["item"] = cv.create_line(*screen, fill=self.brush_color, width=width, capstyle="round",
+                                       joinstyle="round", smooth=False)
+        else:
+            cv.coords(d["item"], *screen)
+
+    def _show_brush_cursor(self, e):
+        """Un cerc de mărimea pensulei, care urmărește mouse-ul (roșu la radieră)."""
+        self.cv.delete("brush")
+        r = max(2.0, self.brush_size * self.preview_scale / 2)
+        if self.brush_mode == "eraser":
+            r = max(r, self.px(8))
+        color = "#ef4444" if self.brush_mode == "eraser" else "white"
+        self.cv.create_oval(e.x - r, e.y - r, e.x + r, e.y + r, outline="#111827", width=self.px(3), tags="brush")
+        self.cv.create_oval(e.x - r, e.y - r, e.x + r, e.y + r, outline=color, width=self.px(1.2), tags="brush")
+
+    def _erase_at(self, layer, x, y):
+        """Radiera șterge liniile întregi pe care le atinge (nu bucăți din ele)."""
+        reach = max(self.brush_size / 2, 8 / self.preview_scale)
+        lx, ly = x - layer.x, y - layer.y
+
+        def touched(st):
+            p, lim = st["points"], reach + st["width"] / 2
+            return any(math.hypot(p[i] - lx, p[i + 1] - ly) <= lim for i in range(0, len(p) - 1, 2))
+        kept = [st for st in layer.strokes if not touched(st)]
+        if len(kept) != len(layer.strokes):
+            layer.strokes = kept
+            self.layer_changed()
 
     # ------------------------------------------------------------ mouse și tastatură
     def _point(self, e):
@@ -800,12 +852,28 @@ class App:
         r = 10 / self.preview_scale
         return abs(lx - (b.left + b.w)) <= r and abs(ly - (b.top + b.h)) <= r
 
+    def _brush_active(self) -> bool:
+        """True când e selectat un desen și pensula sau radiera e aleasă (atunci mouse-ul desenează)."""
+        return isinstance(self.selected(), DrawLayer) and self.brush_mode in ("pen", "eraser")
+
     def _on_press(self, e):
         self.cv.focus_set()
         if self.project.template is None:
             return
         x, y = self._point(e)
         sel = self.selected()
+        if self._brush_active():
+            if sel.hidden:
+                sel.hidden = False
+                self.refresh_layers()
+            if self.brush_mode == "pen":
+                # linia nouă se arată direct pe Canvas cât timp e trasă; în desen intră la eliberarea mouse-ului
+                self.drag = {"mode": "paint", "id": sel.id, "pts": [x, y], "item": None}
+                self._show_stroke()
+            else:
+                self.drag = {"mode": "erase", "id": sel.id}
+                self._erase_at(sel, x, y)
+            return
         if self._on_handle(sel, x, y):
             self.drag = {"mode": "resize", "id": sel.id, "aspect": sel.w / max(1, sel.h)}
             return
@@ -823,6 +891,18 @@ class App:
             return
         x, y = self._point(e)
         p = self.project
+        if self.drag["mode"] == "paint":
+            pts = self.drag["pts"]
+            # un punct nou doar dacă mouse-ul s-a mișcat măcar 1,5 pixeli pe ecran (linii mai ușoare)
+            if math.hypot(x - pts[-2], y - pts[-1]) * self.preview_scale >= 1.5:
+                pts += [x, y]
+                self._show_stroke()
+            self._show_brush_cursor(e)
+            return
+        if self.drag["mode"] == "erase":
+            self._erase_at(layer, x, y)
+            self._show_brush_cursor(e)
+            return
         if self.drag["mode"] == "move":
             nx, ny = x - self.drag["dx"], y - self.drag["dy"]
             snap = 8 / self.preview_scale  # 8 pixeli de ecran
@@ -846,6 +926,13 @@ class App:
         self.schedule_preview()
 
     def _on_release(self, _e):
+        if self.drag and self.drag["mode"] == "paint":
+            layer = self.project.find(self.drag["id"])
+            if layer is not None:
+                pts = self.drag["pts"]
+                rel = [round(v - (layer.x if i % 2 == 0 else layer.y), 1) for i, v in enumerate(pts)]
+                layer.strokes = layer.strokes + [{"color": self.brush_color, "width": self.brush_size, "points": rel}]
+                self.layer_changed()
         if self.drag:
             self.drag = None
             self.guides = []
@@ -857,6 +944,12 @@ class App:
         if self.drag or self.project.template is None:
             return
         x, y = self._point(e)
+        if self._brush_active():
+            self._show_brush_cursor(e)
+            if self.cv.cget("cursor") != "crosshair":
+                self.cv.configure(cursor="crosshair")
+            return
+        self.cv.delete("brush")
         if self._on_handle(self.selected(), x, y):
             cursor = "bottom_right_corner"
         elif self._hit(x, y):
@@ -889,6 +982,8 @@ class App:
             return "break"
         if e.keysym == "Delete":
             self.delete_layer()
+        elif e.keysym == "Escape" and self._brush_active():
+            self.set_brush_mode("move")  # prima apăsare pe Esc oprește pensula, a doua deselectează
         elif e.keysym == "Escape":
             self.select(None)
         return None
@@ -1229,6 +1324,33 @@ class App:
         self.add_layer(ImageLayer(source="column", column=guess, shape="circle", border_width=6,
                                   x=round(p.width / 2), y=round(p.height / 2), w=side, h=side))
 
+    def add_drawing(self):
+        """Un desen nou, gol; pensula pornește imediat, ca să poți desena direct pe imagine."""
+        p = self.project
+        self.brush_size = max(2, round(min(p.width, p.height) / 140))
+        self.brush_mode = "pen"
+        n = sum(isinstance(l, DrawLayer) for l in p.layers) + 1
+        self.add_layer(DrawLayer(name="Desen" if n == 1 else f"Desen {n}"))
+        self.set_status("Desenează cu mouse-ul pe imagine. Esc = gata cu desenul.")
+
+    def set_brush_mode(self, mode: str):
+        self.brush_mode = mode
+        self.cv.delete("brush")
+        self.cv.configure(cursor="")
+        if isinstance(self.selected(), DrawLayer):
+            self.build_props()
+        self.schedule_preview()
+
+    def undo_stroke(self, layer):
+        if layer.strokes:
+            layer.strokes = layer.strokes[:-1]
+            self.layer_changed()
+
+    def clear_drawing(self, layer):
+        if layer.strokes and messagebox.askyesno("Desen", "Ștergi toate liniile din acest desen?", parent=self.root):
+            layer.strokes = []
+            self.layer_changed()
+
     def _selected_index(self):
         layer = self.selected()
         return self.project.layers.index(layer) if layer else -1
@@ -1434,6 +1556,9 @@ class App:
         if isinstance(layer, TextLayer):
             self.props_section.title_label.configure(text="Proprietăți · text")
             self._text_props(layer)
+        elif isinstance(layer, DrawLayer):
+            self.props_section.title_label.configure(text="Proprietăți · desen")
+            self._draw_props(layer)
         else:
             self.props_section.title_label.configure(text="Proprietăți · imagine")
             self._image_props(layer)
@@ -1550,6 +1675,50 @@ class App:
                         ("Culoare", self._color(f, layer, "border_color")))
         r = self._pairs(f, r, ("Opacitate %", self._pct(f, layer, "opacity")),
                         ("Rotație °", self._num(f, layer, "rotation", -360, 360)))
+
+    def _draw_props(self, layer: DrawLayer):
+        f = self.props
+        px = self.px
+        tools = ttk.Frame(f)
+        tools.grid(row=0, column=0, columnspan=4, sticky="ew", pady=(0, px(8)))
+        for i, (mode, text, tip) in enumerate((("pen", "✎ Pensulă", "Desenează cu mouse-ul pe imagine"),
+                                               ("eraser", "⌫ Radieră", "Șterge liniile pe care treci"),
+                                               ("move", "✥ Mută", "Mută tot desenul (sau oprește pensula: Esc)"))):
+            tools.columnconfigure(i, weight=1, uniform="tools")
+            b = ttk.Button(tools, text=text, style="On.TButton" if self.brush_mode == mode else "TButton",
+                           command=lambda m=mode: self.set_brush_mode(m))
+            b.grid(row=0, column=i, sticky="ew", padx=(0 if i == 0 else px(3), 0 if i == 2 else px(3)))
+            Tooltip(b, tip)
+
+        size_var = tk.StringVar(value=fmt_num(self.brush_size))
+
+        def size_changed(*_):
+            try:
+                self.brush_size = max(1.0, min(500.0, float(size_var.get().replace(",", "."))))
+            except ValueError:
+                pass
+        size_var.trace_add("write", size_changed)
+        size = ttk.Spinbox(f, from_=1, to=500, increment=1, textvariable=size_var, width=7)
+        color = ColorButton(f, self.brush_color, lambda c: setattr(self, "brush_color", c))
+        r = self._pairs(f, 1, ("Culoare", color), ("Grosime px", size))
+
+        swatches = tk.Frame(f, bg=PANEL)
+        swatches.grid(row=r, column=0, columnspan=4, sticky="w", pady=(px(2), px(6)))
+        for c in BRUSH_COLORS:
+            sw = tk.Frame(swatches, bg="#c5cad4", padx=1, pady=1)
+            sw.pack(side="left", padx=(0, px(5)))
+            tk.Button(sw, bg=c, activebackground=c, relief="flat", bd=0, width=2, cursor="hand2",
+                      command=lambda c=c: (setattr(self, "brush_color", c), color.set(c))).pack()
+        r += 1
+        r = self._pairs(f, r, ("Opacitate %", self._pct(f, layer, "opacity")))
+        bf = ttk.Frame(f)
+        bf.grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(4), 0))
+        ttk.Button(bf, text="Anulează ultima linie", command=lambda: self.undo_stroke(layer)).pack(side="left")
+        ttk.Button(bf, text="Șterge tot desenul", command=lambda: self.clear_drawing(layer)).pack(
+            side="left", padx=px(6))
+        r += 1
+        hint(f, "Desenezi direct pe imagine, cu mouse-ul. Desenul apare la fel pe toate imaginile generate. "
+                "Esc oprește pensula.").grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(8), 0))
 
     def _replace_image(self, layer: ImageLayer):
         path = filedialog.askopenfilename(parent=self.root, title="Alege imaginea", filetypes=IMAGE_TYPES)
