@@ -15,7 +15,7 @@ Aplicația face multe imagini asemănătoare (diplome, ecusoane, badge-uri) dint
                  pentru fiecare rând din tabel:
                    1. iau template-ul
                    2. înlocuiesc {NUME} cu valoarea din rând
-                   3. desenez textele și pozele
+                   3. desenez textele, pozele și desenele
                                        │
                         o imagine nouă pentru fiecare rând
 ```
@@ -30,17 +30,19 @@ fiecare cu alt nume.
 ```
 main.py                  pornește aplicația (interfață sau linie de comandă)
 generator/
-  model.py               DATELE: ce e un text, o imagine, un proiect; salvare / deschidere JSON
+  model.py               DATELE: ce e un text, o imagine, un desen, un proiect; salvare / deschidere JSON
   csvdata.py             citirea și scrierea fișierelor CSV
   fonts.py               găsirea fișierelor de font pe calculator
   render.py              DESENAREA: construiește imaginea pentru un rând (Pillow)
   export.py              generarea tuturor imaginilor (ZIP sau folder)
   history.py             Anulează / Refă
-  demo.py                proiectul de exemplu (diploma)
-  theme.py               culorile și stilurile interfeței
+  demo.py                proiectul de exemplu (diploma + pozele de probă)
+  theme.py               culorile, fonturile și butoanele / câmpurile rotunjite (desenate cu Pillow)
   gui.py                 INTERFAȚA (Tkinter): butoane, tabel, previzualizare, mouse
   cli.py                 linia de comandă (generare fără interfață)
 tests/test_generator.py  testele automate
+exemplu.csv              tabelul exemplului (NUME, NOTA, DISCIPLINA, FOTO)
+exemplu_poze/            5 poze de probă pentru „Poză din CSV” (avatare cu inițiale)
 ```
 
 Regula principală a proiectului: **interfața nu desenează niciodată singură**. Când trebuie să
@@ -82,6 +84,8 @@ class TextLayer:
   - luată din CSV (`source="column"`): fiecare rând are poza lui.
 
   Mai are mărimea (`w`, `h`), forma (dreptunghi / rotunjit / cerc), chenarul și opacitatea.
+- **`DrawLayer`** — un desen făcut cu pensula: o listă de linii (`strokes`), fiecare cu culoare,
+  grosime și puncte. Detalii în secțiunea 9.6.
 - **`Adjust`** — ajustările template-ului (luminozitate, contrast, alb-negru…).
 - **`ExportCfg`** — setările de export: tiparul numelor, formatul, calitatea, mărimea.
 - **`Project`** — totul la un loc: template-ul, lista de elemente, datele din CSV, pozele încărcate.
@@ -91,6 +95,9 @@ De aceea „centrat pe pagină” înseamnă simplu `x = lățime / 2`.
 
 **Ordinea.** Elementele se desenează în ordinea din `project.layers`. Ultimul desenat ajunge deasupra.
 În interfață lista e afișată invers, ca elementul de sus din listă să fie și cel de deasupra în imagine.
+
+**Numele din listă.** Fiecare tip de element are metoda `title()`, care dă textul afișat în lista
+de elemente: primul rând al textului, „poză din {FOTO}” sau „Desen · 3 linii”.
 
 **Id-ul.** Fiecare element are un `id` unic (`uuid4().hex[:8]`). Interfața ține minte elementul selectat
 prin id, nu prin poziția în listă, ca selecția să nu se strice când reordonezi elementele.
@@ -539,7 +546,7 @@ exact același ca în interfață.
 
 ## 14. Testele (`tests/test_generator.py`)
 
-25 de teste automate, rulate cu:
+33 de teste automate, rulate cu:
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -559,6 +566,10 @@ Ce verifică:
 - **Export**: ZIP cu nume duplicate, JPG în folder, anularea (fără arhivă rămasă), erori fără date.
 - **Proiect**: salvare și redeschidere identică, până la ultimul pixel.
 - **Istoric**: anulează și refă, păstrarea id-urilor, limita de 100 de stări.
+- **Desen**: cutia include grosimea liniei, linia roșie apare unde trebuie, mutarea desenului,
+  desenul gol fără cutie, copiile independente (și Anulează), salvarea și redeschiderea.
+- **Poze din CSV**: exemplul are poză pentru toate rândurile; potrivirea numelor fără extensie și
+  fără litere mari/mici; raportul cu pozele lipsă.
 - **Linia de comandă**: generarea exemplului.
 
 ---
@@ -583,6 +594,19 @@ Generarea rulează într-un fir de execuție separat și comunică cu interfața
 **Cum merge Anulează?**
 După fiecare modificare (cu o întârziere de 0,4 s) se salvează o copie a stării într-o listă.
 Ctrl+Z merge cu o poziție înapoi în listă și pune copia înapoi în proiect.
+
+**Cum știe aplicația ce poză să pună pe fiecare diplomă?**
+O coloană din tabel (de ex. `FOTO`) are numele pozei. Pentru fiecare rând, `find_photo` caută printre
+pozele încărcate pe cea cu același nume, fără să țină cont de extensie și de literele mari/mici.
+
+**Cum ai făcut butoanele rotunjite, dacă Tkinter nu știe colțuri rotunjite?**
+Le desenez ca imagini cu Pillow și le dau lui `ttk` ca „elemente imagine”, câte una pentru fiecare
+stare (normal, sub mouse, apăsat). Colțurile rămân fixe și doar mijlocul se repetă (9-slice), deci
+aceeași imagine merge pentru butoane de orice mărime.
+
+**Cum funcționează pensula?**
+Cât tragi cu mouse-ul, linia se desenează direct pe ecran (rapid). La eliberarea mouse-ului, punctele
+intră în desen ca o linie nouă, iar la export liniile sunt desenate cu Pillow, la fel ca restul.
 
 **De ce JSON pentru proiect?**
 E text, se poate citi și verifica ușor, iar Python îl scrie și îl citește direct (`json.dumps` / `json.loads`).
