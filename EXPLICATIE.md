@@ -7,7 +7,8 @@ Numele fișierelor și ale funcțiilor sunt exact cele din proiect, ca să le po
 
 ## 1. Ideea, pe scurt
 
-Aplicația face multe imagini asemănătoare (diplome, ecusoane, badge-uri) dintr-o singură imagine model:
+Aplicația face multe imagini asemănătoare (diplome, ecusoane, invitații, certificate, cărți de vizită)
+dintr-o singură imagine model:
 
 ```
   template (imaginea de bază)  +  CSV (un tabel)  +  elemente ({NUME}, {NOTA}, poze…)
@@ -260,6 +261,22 @@ Exemplul din aplicație arată așa:
 
 Pozele sunt în folderul `exemplu_poze/` și se încarcă singure cu exemplul.
 Pe diploma Anei apare `ana.png`, pe a lui Mihai `mihai.png` și tot așa.
+Cel mai rapid mod de a-l vedea gata făcut: **Șabloane ▾ → Ecuson pentru eveniment**, unde poza e deja pusă.
+
+**Diferența față de „+ Imagine”:**
+- **+ Imagine** = *aceeași* imagine pe toate rezultatele (un logo, o semnătură, o ștampilă);
+- **+ Poză din CSV** = *altă* imagine pe fiecare rezultat, aleasă după rândul din tabel.
+
+Ce se întâmplă la generare, pentru fiecare rând:
+
+```
+rândul:  Ionescu Mihai | 9 | … | mihai.png
+                                    │  1. citesc valoarea din coloana FOTO → „mihai.png”
+                                    │  2. caut printre pozele încărcate una numită „mihai” (orice extensie)
+                                    │  3. o decupez în forma aleasă (cerc), îi pun chenarul
+                                    ▼  4. o așez la poziția elementului
+                     ecusonul lui Mihai, cu poza lui
+```
 
 Pașii pentru un proiect propriu:
 1. În CSV, o coloană (de ex. `FOTO`) are numele pozei fiecărui rând. Poate fi și chiar coloana `NUME`,
@@ -511,7 +528,9 @@ Structura ferestrei:
   s-ar schimba și bara ar apărea și ar dispărea la nesfârșit.
 - **Indiciile gri** (`hint`) se rup pe rânduri după lățimea *părintelui*, din același motiv: dacă s-ar
   rupe după propria lățime, ruperea le-ar schimba lățimea, care ar schimba ruperea… o buclă fără sfârșit.
-- **Ecranul gol**: fără template, în dreapta apar butoanele „Alege imaginea…” și „Încarcă exemplul”.
+- **Ecranul gol**: fără template, în dreapta apar butoanele „Alege imaginea…” și „Alege un șablon ▾”.
+- **Meniul de șabloane**: un `tk.Menu` deschis cu `tk_popup` chiar sub butonul apăsat (în bara de sus
+  sau pe ecranul gol). Înainte să înlocuiască un proiect deschis, aplicația cere confirmare.
 - **`Tooltip`**: o fereastră mică fără bară de titlu (`overrideredirect`), afișată după 0,45 s
   deasupra unui buton.
 - **Tema** (`theme.py`):
@@ -628,6 +647,10 @@ aceeași imagine merge pentru butoane de orice mărime.
 **Cum funcționează pensula?**
 Cât tragi cu mouse-ul, linia se desenează direct pe ecran (rapid). La eliberarea mouse-ului, punctele
 intră în desen ca o linie nouă, iar la export liniile sunt desenate cu Pillow, la fel ca restul.
+
+**Ce diferență e între „+ Imagine” și „+ Poză din CSV”?**
+„+ Imagine” pune aceeași imagine pe toate rezultatele (un logo). „+ Poză din CSV” pune pe fiecare
+rezultat altă poză, aleasă după numele scris în tabel, de exemplu fotografia fiecărui participant pe ecuson.
 
 **De ce JSON pentru proiect?**
 E text, se poate citi și verifica ușor, iar Python îl scrie și îl citește direct (`json.dumps` / `json.loads`).
