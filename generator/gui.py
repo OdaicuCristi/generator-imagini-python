@@ -1730,34 +1730,26 @@ class App:
                 "Esc oprește pensula.").grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(8), 0))
 
     def _photo_help(self, f, r, layer: ImageLayer) -> int:
-        """Caseta „Cum funcționează” a pozelor din CSV, cu butonul de încărcare și ce s-a găsit."""
+        """Butonul de încărcare a pozelor pentru CSV și câte rânduri și-au găsit poza."""
         px = self.px
-        note = ttk.Frame(f, style="Note.TFrame", padding=(px(12), px(10)))
-        note.grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(6), px(8)))
-        ttk.Label(note, text="Cum funcționează", style="NoteTitle.TLabel").pack(anchor="w")
-        col = layer.column or "?"
-        for text in (f"1. Coloana {col} spune ce poză are fiecare rând (ex. ana.jpg). "
-                     "Poate fi și numele persoanei, dacă pozele se numesc așa (Popescu Ana.jpg).",
-                     "2. Încarci toate pozele deodată, cu butonul de mai jos.",
-                     "3. La fiecare imagine generată se pune poza cu numele din coloană. "
-                     "Extensia și literele mari/mici nu contează."):
-            hint(note, text, style="Note.TLabel").pack(fill="x", pady=(px(4), 0))
-        row = ttk.Frame(note, style="NoteRow.TFrame")
-        row.pack(fill="x", pady=(px(10), 0))
-        ttk.Button(row, text="Încarcă pozele…", style="Note.Accent.TButton", command=self.load_assets).pack(side="left")
+        row = ttk.Frame(f)
+        row.grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(6), 0))
+        ttk.Button(row, text="Încarcă pozele…", style="Accent.TButton", command=self.load_assets).pack(side="left")
         n = self.project.asset_count()
         ttk.Label(row, text=f"{n} poze încărcate" if n else "nicio poză încărcată",
-                  style="Note.TLabel").pack(side="left", padx=px(10))
+                  style="Muted.TLabel").pack(side="left", padx=px(10))
+        r += 1
         if self.project.rows and layer.column:
             found, total, missing = photo_report(self.project, layer.column)
             if not missing:
-                text, style = f"✓ Toate cele {total} rânduri au poză.", "NoteGood.TLabel"
+                text, style = f"✓ Toate cele {total} rânduri au poză.", "Good.TLabel"
             else:
                 more = f" și încă {len(missing) - 3}" if len(missing) > 3 else ""
                 text = f"Găsite: {found} din {total}. Lipsesc: {', '.join(missing[:3])}{more}."
-                style = "NoteBad.TLabel" if n else "Note.TLabel"
-            hint(note, text, style=style).pack(fill="x", pady=(px(8), 0))
-        return r + 1
+                style = "Bad.TLabel" if n else "Muted.TLabel"
+            hint(f, text, style=style).grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(6), px(8)))
+            r += 1
+        return r
 
     def _replace_image(self, layer: ImageLayer):
         path = filedialog.askopenfilename(parent=self.root, title="Alege imaginea", filetypes=IMAGE_TYPES)

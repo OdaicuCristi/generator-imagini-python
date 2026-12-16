@@ -282,7 +282,7 @@ Pașii pentru un proiect propriu:
 1. În CSV, o coloană (de ex. `FOTO`) are numele pozei fiecărui rând. Poate fi și chiar coloana `NUME`,
    dacă pozele se numesc „Popescu Ana.jpg”, „Ionescu Mihai.jpg” etc.
 2. **+ Poză din CSV** adaugă elementul. Coloana e ghicită după nume (FOTO, POZA, IMAGINE…).
-3. **Încarcă pozele…** (în caseta „Cum funcționează” din proprietăți): se selectează toate pozele deodată.
+3. **Încarcă pozele…** (în proprietățile elementului, sub „Coloana”): se selectează toate pozele deodată.
 4. Caseta arată imediat câte rânduri și-au găsit poza: „✓ Toate cele 5 rânduri au poză” sau, cu roșu,
    „Găsite: 4 din 5. Lipsesc: radu_nou.jpg” (`render.photo_report`).
 

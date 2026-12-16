@@ -390,14 +390,21 @@ class Renderer:
             tile = Image.new("RGBA", (w, h), (0, 0, 0, 0))
             if preview:
                 d = ImageDraw.Draw(tile)
-                d.rectangle((0, 0, w - 1, h - 1), fill=(148, 163, 184, 110))
+                d.rectangle((0, 0, w - 1, h - 1), fill=(226, 232, 240, 215))
                 if layer.source == "column":
                     v = lookup(row, layer.column)
-                    label = f"lipsește: {v}" if v else "{" + (layer.column or "?") + "}"
+                    label = f"lipsește:\n{v}" if v else "{" + (layer.column or "?") + "}"
                 else:
                     label = "imagine"
-                font = fonts.get_font(fonts.default_family(), max(9, min(w, h) / 9))
-                d.text((w / 2, h / 2), label, font=font, fill=(71, 85, 105, 255), anchor="mm")
+                # textul se micșorează până încape în element (în cerc, spațiul util e mai mic)
+                room = (0.62 if layer.shape == "circle" else 0.85) * min(w, h * 2)
+                size = max(6, min(w, h) / 9)
+                font = fonts.get_font(fonts.default_family(), size)
+                while size > 6 and max(font.getlength(s) for s in label.split("\n")) > room:
+                    size -= 1
+                    font = fonts.get_font(fonts.default_family(), size)
+                d.multiline_text((w / 2, h / 2), label, font=font, fill=(71, 85, 105, 255),
+                                 anchor="mm", align="center", spacing=size * 0.25)
 
         if layer.shape != "rect":
             mask = shape_mask((w, h), layer.shape, layer.radius * scale)
