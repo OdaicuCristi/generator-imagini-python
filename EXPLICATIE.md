@@ -37,12 +37,14 @@ generator/
   export.py              generarea tuturor imaginilor (ZIP sau folder)
   history.py             Anulează / Refă
   demo.py                proiectul de exemplu (diploma + pozele de probă)
+  sabloane.py            șabloanele gata făcute (ecuson, invitație, certificat, carte de vizită, felicitare)
   theme.py               culorile, fonturile și butoanele / câmpurile rotunjite (desenate cu Pillow)
   gui.py                 INTERFAȚA (Tkinter): butoane, tabel, previzualizare, mouse
   cli.py                 linia de comandă (generare fără interfață)
 tests/test_generator.py  testele automate
 exemplu.csv              tabelul exemplului (NUME, NOTA, DISCIPLINA, FOTO)
 exemplu_poze/            5 poze de probă pentru „Poză din CSV” (avatare cu inițiale)
+sabloane/                fiecare șablon ca fișiere: template.png + date.csv
 ```
 
 Regula principală a proiectului: **interfața nu desenează niciodată singură**. Când trebuie să
@@ -482,7 +484,7 @@ exportului. Fonturile FreeType sunt folosite în comun și nu suportă două des
 Structura ferestrei:
 
 ```
-┌ bara de sus: logo · titlu ········ Exemplu Deschide Salvează │ ↶ ↷ │ [Generează imaginile] ┐
+┌ bara de sus: logo · titlu ······· Șabloane Deschide Salvează │ ↶ ↷ │ [Generează imaginile] ┐
 ├──────────────────────────────┬─────────────────────────────────────────────────────────────┤
 │ 1·Date 2·Template 3·Elemente │ ◀ Rândul 2 din 5 ▶  Ionescu Mihai          1600 × 1130 · 62% │
 │ 4·Export                     ├─────────────────────────────────────────────────────────────┤
@@ -529,6 +531,24 @@ Structura ferestrei:
   - `SetProcessDpiAwareness(1)` din `run()` face textul clar, nu încețoșat;
   - funcția `px()` mărește distanțele proporțional, ca aspectul să fie la fel pe orice ecran.
 
+### Șabloanele (`sabloane.py`)
+
+Meniul **Șabloane ▾** deschide proiecte gata făcute: diplomă, ecuson, invitație, certificat, carte de vizită, felicitare.
+
+- Fiecare șablon e o funcție care întoarce un `Project` complet:
+  1. **imaginea** e desenată cu Pillow: degradeuri (`gradient`), cercuri semitransparente (`overlay`),
+     titluri cu spațiu între litere (`spaced`), confetti sau un cod de bare decorativ;
+  2. **tabelul** e un text CSV scris direct în cod, cu 5 rânduri inventate;
+  3. **elementele** (`TextLayer`, `ImageLayer`) sunt așezate cu coordonate rotunde.
+- Textele care nu se schimbă („Se certifică faptul că”) sunt desenate direct pe imagine.
+  Doar cele cu `{COLOANA}` sunt elemente, pentru că doar ele diferă de la un rând la altul.
+- Elementele decorative aleatorii (stelele, confetti, codul de bare) folosesc `random.Random(seed)`:
+  numerele par la întâmplare, dar sunt aceleași la fiecare pornire, deci imaginea nu se schimbă.
+- Lista `SABLOANE` leagă numele din meniu de funcția care construiește proiectul.
+  Un șablon nou înseamnă o funcție nouă și un rând în această listă.
+- `write_files` scrie fiecare șablon în `sabloane/<nume>/` ca `template.png` și `date.csv`,
+  pentru cine vrea fișierele separat (`python -m generator.sabloane`).
+
 ---
 
 ## 13. Linia de comandă (`cli.py`)
@@ -546,7 +566,7 @@ exact același ca în interfață.
 
 ## 14. Testele (`tests/test_generator.py`)
 
-33 de teste automate, rulate cu:
+36 de teste automate, rulate cu:
 
 ```powershell
 python -m unittest discover -s tests -v
@@ -571,6 +591,7 @@ Ce verifică:
 - **Poze din CSV**: exemplul are poză pentru toate rândurile; potrivirea numelor fără extensie și
   fără litere mari/mici; raportul cu pozele lipsă.
 - **Linia de comandă**: generarea exemplului.
+- **Șabloane**: fiecare se desenează, fiecare `{COLOANA}` folosită există în tabelul lui, iar fișierele se scriu corect.
 
 ---
 

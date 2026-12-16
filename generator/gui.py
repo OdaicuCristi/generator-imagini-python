@@ -25,7 +25,7 @@ from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
 from PIL import Image, ImageDraw, ImageFilter, ImageTk
 
-from . import fonts, theme
+from . import fonts, sabloane, theme
 from .csvdata import read_csv, write_csv
 from .demo import demo_project
 from .export import FORMATS, export_all, file_name_for, render_row
@@ -383,8 +383,10 @@ class App:
         ttk.Separator(h, orient="vertical").pack(side="right", fill="y", padx=px(8), pady=px(4))
         for text, cmd, tip in (("Salvează", self.save_project, "Salvează proiectul (Ctrl+S)"),
                                ("Deschide", self.open_project, "Deschide un proiect (Ctrl+O)"),
-                               ("Exemplu", self.load_demo, "Încarcă o diplomă cu 5 studenți")):
+                               ("Șabloane ▾", None, "Diplomă, ecuson, invitație, certificat…")):
             b = ttk.Button(h, text=text, style="Tool.TButton", command=cmd)
+            if cmd is None:  # butonul de șabloane deschide un meniu chiar sub el
+                b.configure(command=lambda b=b: self.show_templates_menu(b))
             b.pack(side="right")
             Tooltip(b, tip)
 
@@ -602,13 +604,14 @@ class App:
         self.empty = tk.Frame(self.cv, bg=STAGE)
         tk.Label(self.empty, text="Începe cu o imagine template", bg=STAGE, fg="white",
                  font=theme.font("big")).pack()
-        tk.Label(self.empty, text="sau încarcă exemplul ca să vezi cum funcționează", bg=STAGE, fg=STAGE_TEXT,
+        tk.Label(self.empty, text="sau pornește de la un șablon gata făcut (diplomă, ecuson, invitație…)", bg=STAGE, fg=STAGE_TEXT,
                  font=theme.font("base")).pack(pady=(px(4), px(14)))
         row = tk.Frame(self.empty, bg=STAGE)
         row.pack()
         ttk.Button(row, text="Alege imaginea…", style="Stage.Accent.TButton", command=self.choose_template).pack(side="left")
-        ttk.Button(row, text="Încarcă exemplul", style="Stage.TButton", command=self.load_demo).pack(
-            side="left", padx=(px(8), 0))
+        tb = ttk.Button(row, text="Alege un șablon ▾", style="Stage.TButton")
+        tb.configure(command=lambda: self.show_templates_menu(tb))
+        tb.pack(side="left", padx=(px(8), 0))
 
     def _bind_keys(self):
         r = self.root
@@ -1947,7 +1950,29 @@ class App:
         self.set_project(project)
         self.set_status(f"Proiect deschis: {path}")
 
+    def show_templates_menu(self, widget):
+        """Meniul cu șabloane gata făcute, deschis sub butonul apăsat."""
+        m = tk.Menu(self.root, tearoff=0, font=theme.font("base"), bg=PANEL, fg=TEXT, bd=0, relief="flat",
+                    activebackground=theme.ACCENT_LIGHT, activeforeground=ACCENT, activeborderwidth=self.px(4))
+        for s in sabloane.SABLOANE:
+            m.add_command(label=f"{s.title}   ·   {s.description}", command=lambda k=s.key: self.load_template(k))
+        m.tk_popup(widget.winfo_rootx(), widget.winfo_rooty() + widget.winfo_height())
+
+    def load_template(self, key: str):
+        """Deschide un șablon: template-ul, tabelul și elementele lui (vezi sabloane.py)."""
+        s = sabloane.get(key)
+        if self.project.template is not None and not messagebox.askyesno(
+                "Șablon", f"Deschizi șablonul „{s.title}”? Proiectul curent se înlocuiește.", parent=self.root):
+            return
+        self.set_project(s.make())
+        self.selected_id = self.project.layers[0].id
+        self.refresh_layers()
+        self.build_props()
+        self.set_status(f"Șablon deschis: {s.title}, {len(self.project.rows)} rânduri. "
+                        "Schimbă tabelul (fila Date) sau imaginea (fila Template) cu ale tale.")
+
     def load_demo(self):
+        """Exemplul principal (diploma), deschis fără întrebări."""
         self.set_project(demo_project())
         self.selected_id = self.project.layers[0].id
         self.refresh_layers()

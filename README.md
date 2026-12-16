@@ -22,14 +22,32 @@ Interfața grafică:
 python main.py
 ```
 
-Pentru o demonstrație rapidă: butonul **Exemplu** din bara de sus creează o diplomă cu 5 studenți.
+Pentru o demonstrație rapidă: meniul **Șabloane ▾** din bara de sus deschide un proiect gata făcut.
+
+## Șabloane
+
+| șablon | coloane în CSV |
+|---|---|
+| Diplomă | NUME, NOTA, DISCIPLINA, FOTO |
+| Ecuson pentru eveniment (cu poză) | NUME, ROL, FACULTATE, FOTO |
+| Invitație | NUME, EVENIMENT, DATA, LOC |
+| Certificat de participare | NUME, ATELIER, ORE, DATA |
+| Carte de vizită | NUME, FUNCTIE, TELEFON, EMAIL, ORAS |
+| Felicitare de ziua de naștere | NUME, VARSTA, MESAJ |
+
+- Din aplicație: **Șabloane ▾** → alegi unul. Se deschid imaginea, tabelul (5 rânduri inventate) și textele deja așezate.
+  Apoi înlocuiești tabelul cu al tău (fila Date) și, dacă vrei, imaginea (fila Template).
+- Ca fișiere: folderul `sabloane/` are pentru fiecare `template.png` (fundalul, fără texte variabile)
+  și `date.csv`. Le poți deschide cu „Alege imaginea…” și „Alege CSV…” sau le poți modifica în alt program.
+- Toate imaginile sunt desenate din cod (`generator/sabloane.py`); folderul se recreează cu
+  `python -m generator.sabloane`.
 
 Explicația detaliată a fiecărei funcții și a codului: [EXPLICATIE.md](EXPLICATIE.md).
 
 ## Cum se folosește
 
 Panoul din stânga are 4 file, în ordinea pașilor. Bara de sus are acțiunile principale:
-Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
+Șabloane, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
 
 1. **Date (CSV)**
    - Prima linie conține numele coloanelor.
@@ -104,6 +122,7 @@ generator-imagini-python/
 ├── requirements.txt        Pillow
 ├── exemplu.csv             date de test
 ├── exemplu_poze/           pozele de probă pentru „Poză din CSV”
+├── sabloane/               cele 6 șabloane ca fișiere (template.png + date.csv)
 ├── generator/
 │   ├── model.py            straturi (text, imagine), ajustări, proiect + salvare JSON
 │   ├── csvdata.py          citirea și salvarea CSV (separator și codificare detectate automat)
@@ -113,6 +132,7 @@ generator-imagini-python/
 │   ├── render.py           motorul de desenare cu Pillow
 │   ├── export.py           generarea tuturor imaginilor (ZIP sau folder)
 │   ├── demo.py             proiectul de exemplu (diploma)
+│   ├── sabloane.py         șabloanele: ecuson, invitație, certificat, carte de vizită, felicitare
 │   ├── gui.py              interfața grafică Tkinter
 │   └── cli.py              linia de comandă
 └── tests/

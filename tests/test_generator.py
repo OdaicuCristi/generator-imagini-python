@@ -15,6 +15,7 @@ from generator.cli import main as cli_main
 from generator.csvdata import decode_bytes, detect_delimiter, parse_csv_text, read_csv, write_csv
 from generator.demo import demo_project
 from generator.export import export_all, file_name_for, sanitize, unique_name
+from generator import sabloane
 from generator.history import History, capture, restore
 from generator.model import DrawLayer, ImageLayer, Project, TextLayer, copy_layer
 from generator.render import Box, Renderer, find_photo, layout_text, photo_report, substitute
@@ -241,6 +242,32 @@ class TestPhotos(unittest.TestCase):
         self.assertIsNone(find_photo(p, "maria.jpg"))
         p.rows[4]["FOTO"] = "radu_nou.jpg"
         self.assertEqual(photo_report(p, "FOTO"), (4, 5, ["radu_nou.jpg"]))
+
+
+class TestSabloane(unittest.TestCase):
+    def test_every_template_renders_and_fills_every_field(self):
+        for s in sabloane.SABLOANE:
+            with self.subTest(sablon=s.key):
+                p = s.make()
+                self.assertEqual(len(p.rows), 5)
+                for layer in p.layers:
+                    if isinstance(layer, TextLayer):  # fiecare {COLOANA} folosită există în tabel
+                        for row in p.rows:
+                            self.assertNotIn("{", substitute(layer.text, row), layer.text)
+                img, boxes = Renderer().render(p, p.rows[0], scale=0.25)
+                self.assertEqual(len(boxes), len(p.layers))
+
+    def test_badge_has_a_photo_for_every_row(self):
+        p = sabloane.get("ecuson").make()
+        self.assertEqual(photo_report(p, "FOTO"), (5, 5, []))
+
+    def test_write_files(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            folders = sabloane.write_files(tmp)
+            self.assertEqual(len(folders), len(sabloane.SABLOANE))
+            for d in folders:
+                self.assertTrue((d / "template.png").exists())
+                self.assertEqual(len(read_csv(d / "date.csv").rows), 5)
 
 
 class TestExportAndProject(unittest.TestCase):
