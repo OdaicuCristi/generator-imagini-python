@@ -203,6 +203,7 @@ def setup(root: tk.Tk, ui_scale: float) -> None:
     s.configure("NoteTitle.TLabel", background="#f5f4ff", foreground="#3f3f8f", font=_fonts["bold"])
     s.configure("NoteGood.TLabel", background="#f5f4ff", foreground="#15803d", font=_fonts["small"])
     s.configure("NoteBad.TLabel", background="#f5f4ff", foreground="#b91c1c", font=_fonts["small"])
+    s.configure("NoteRow.TFrame", background="#f5f4ff")
 
     # ------------------------------------------------ butoane
     r = px(7)
@@ -252,6 +253,8 @@ def setup(root: tk.Tk, ui_scale: float) -> None:
     for st in ("Stage.TButton", "Stage.Accent.TButton"):
         s.configure(st, background=STAGE)
         s.map(st, background=[])
+    s.configure("Note.Accent.TButton", background="#f5f4ff")
+    s.map("Note.Accent.TButton", background=[])
 
     # ------------------------------------------------ filele din stânga (ca un comutator cu „pastile”)
     r = px(8)

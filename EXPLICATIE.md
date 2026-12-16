@@ -238,12 +238,34 @@ Pillow nu știe ce înseamnă „Arial”, are nevoie de **fișierul** fontului 
 
 ## 8. Imaginile și pozele din CSV (`render.py`)
 
-**Poze din CSV.** Exemplu: CSV-ul are o coloană `FOTO` cu valori ca `ana.jpg`.
-1. Utilizatorul încarcă pozele cu **Încarcă pozele…**, din proprietățile elementului „Poză din CSV”.
-2. Ele sunt ținute într-un dicționar după numele fișierului, scris cu litere mici (`Project.asset_keys`).
-   Se păstrează și varianta fără extensie, ca `Ana.JPG`, `ana.jpg` și `ana` să găsească aceeași poză.
-3. La desenare, `layer_source` citește valoarea din coloană pentru rândul curent și caută poza.
-4. Dacă poza lipsește, previzualizarea arată un dreptunghi gri cu „lipsește: …”, iar exportul lasă locul gol.
+**Poze din CSV: ideea.** Un text poate avea `{NUME}`, adică altă valoare pe fiecare rând. Elementul
+„Poză din CSV” face același lucru cu o poză: pe fiecare imagine generată apare **altă poză**, aleasă
+după ce scrie într-o coloană din tabel.
+
+Exemplul din aplicație arată așa:
+
+| NUME | NOTA | … | FOTO |
+|---|---|---|---|
+| Popescu Ana | 10 | … | ana.png |
+| Ionescu Mihai | 9 | … | mihai.png |
+
+Pozele sunt în folderul `exemplu_poze/` și se încarcă singure cu exemplul.
+Pe diploma Anei apare `ana.png`, pe a lui Mihai `mihai.png` și tot așa.
+
+Pașii pentru un proiect propriu:
+1. În CSV, o coloană (de ex. `FOTO`) are numele pozei fiecărui rând. Poate fi și chiar coloana `NUME`,
+   dacă pozele se numesc „Popescu Ana.jpg”, „Ionescu Mihai.jpg” etc.
+2. **+ Poză din CSV** adaugă elementul. Coloana e ghicită după nume (FOTO, POZA, IMAGINE…).
+3. **Încarcă pozele…** (în caseta „Cum funcționează” din proprietăți): se selectează toate pozele deodată.
+4. Caseta arată imediat câte rânduri și-au găsit poza: „✓ Toate cele 5 rânduri au poză” sau, cu roșu,
+   „Găsite: 4 din 5. Lipsesc: radu_nou.jpg” (`render.photo_report`).
+
+**Cum se potrivesc numele** (`render.find_photo` și `Project.asset_keys`):
+- pozele încărcate sunt ținute într-un dicționar, după numele fișierului scris cu litere mici,
+  atât cu extensie, cât și fără (`ana.png` și `ana`);
+- valoarea din tabel e transformată la fel, deci `Ana.JPG`, `ana.jpg` și `ana` găsesc toate `ana.png`;
+- la desenare, `layer_source` citește valoarea din coloană pentru rândul curent și caută poza;
+- dacă poza lipsește, previzualizarea arată un dreptunghi gri cu „lipsește: …”, iar exportul lasă locul gol.
 
 **Încadrarea** (`Renderer._fitted`):
 - **Umple** (`ImageOps.fit`): poza acoperă tot dreptunghiul și se taie ce iese în afară.

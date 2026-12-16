@@ -46,8 +46,10 @@ Exemplu, Deschide, Salvează, Anulează / Refă și **Generează imaginile**.
      - Opțiuni: font (inclusiv un fișier .ttf/.otf propriu), mărime, culoare, aliniere, îngroșat/cursiv/majuscule, rotație, opacitate, contur, umbră.
      - Cu o **lățime maximă**, un text prea lung fie se micșorează automat, fie trece pe rândul următor.
    - **+ Imagine**: un logo sau o semnătură, aceeași pe toate imaginile.
-   - **+ Poză din CSV**: pentru fiecare rând se folosește poza al cărei nume de fișier apare într-o coloană (ex. `FOTO` = `ana.jpg`).
-     - Pozele se încarcă din proprietățile elementului, cu „Încarcă pozele…”.
+   - **+ Poză din CSV**: pe fiecare imagine apare altă poză, aleasă după o coloană din tabel (ex. `FOTO` = `ana.png`).
+     - Pozele se încarcă din proprietățile elementului, cu „Încarcă pozele…”. Acolo se vede și câte rânduri și-au găsit poza.
+     - Extensia și literele mari/mici nu contează; coloana poate fi și `NUME`, dacă pozele se numesc „Popescu Ana.jpg”.
+     - Exemplul are coloana `FOTO` și 5 poze de probă în `exemplu_poze/`.
      - Forme: dreptunghi, colțuri rotunjite, cerc.
    - **✎ Desen**: desenezi cu mouse-ul direct pe imagine (pensulă cu culoare și grosime, radieră, mutare).
      Desenul apare la fel pe toate imaginile generate, de exemplu o semnătură sau o bifă.
@@ -101,6 +103,7 @@ generator-imagini-python/
 ├── main.py                 punctul de pornire (interfață sau linie de comandă)
 ├── requirements.txt        Pillow
 ├── exemplu.csv             date de test
+├── exemplu_poze/           pozele de probă pentru „Poză din CSV”
 ├── generator/
 │   ├── model.py            straturi (text, imagine), ajustări, proiect + salvare JSON
 │   ├── csvdata.py          citirea și salvarea CSV (separator și codificare detectate automat)

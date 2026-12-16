@@ -31,7 +31,7 @@ from .demo import demo_project
 from .export import FORMATS, export_all, file_name_for, render_row
 from .history import History, capture, restore
 from .model import Adjust, DrawLayer, ImageLayer, Project, TextLayer, copy_layer, open_image
-from .render import Renderer
+from .render import Renderer, photo_report
 from .theme import ACCENT, BORDER, FIELD, GUIDE, MUTED, PANEL, STAGE, STAGE_SHADOW, STAGE_TEXT, TEXT
 
 # (cheie din model, eticheta din interfață, minim, maxim, unitate)
@@ -209,9 +209,9 @@ class BlankDialog(simpledialog.Dialog):
         self.result = self._values
 
 
-def hint(parent, text: str = "") -> ttk.Label:
+def hint(parent, text: str = "", style: str = "Hint.TLabel") -> ttk.Label:
     """O etichetă gri, mică, al cărei text se rupe pe rânduri după lățimea panoului."""
-    lbl = ttk.Label(parent, text=text, style="Hint.TLabel", justify="left")
+    lbl = ttk.Label(parent, text=text, style=style, justify="left")
 
     lbl.bind("<Map>", lambda e: _rewrap(lbl), add="+")
     if not hasattr(parent, "_hints"):  # o singură legătură pe părinte, oricâte indicii conține
@@ -222,12 +222,25 @@ def hint(parent, text: str = "") -> ttk.Label:
 
 
 def _rewrap(lbl) -> None:
-    """Lățimea de rupere se ia de la părinte (care nu depinde de etichetă), nu de la etichetă: altfel
-    ruperea pe rânduri schimbă lățimea etichetei, care schimbă ruperea… și interfața intră într-o buclă."""
-    if lbl.winfo_exists():
-        w = max(50, lbl.master.winfo_width() - lbl.winfo_x() - 4)
-        if int(str(lbl.cget("wraplength")) or 0) != w:
-            lbl.configure(wraplength=w)
+    """Stabilește unde se rupe textul unei indicații pe rânduri.
+
+    Lățimea se ia de la pagina din stânga (ScrollFrame), care nu depinde de conținut. Dacă s-ar lua de la
+    etichetă sau de la cadrul ei, ruperea ar schimba lățimea cadrului, care ar schimba ruperea… și
+    interfața ar intra într-o buclă. Marginile din dreapta sunt egale cu cele din stânga (cardurile
+    au aceeași distanță pe ambele părți), deci lățimea = pagina − 2 × distanța de la marginea paginii."""
+    if not lbl.winfo_exists():
+        return
+    page = lbl.master
+    while page is not None and not isinstance(page, ScrollFrame):
+        page = page.master
+    if page is not None:
+        left = lbl.winfo_rootx() - page.canvas.winfo_rootx()
+        w = page.canvas.winfo_width() - 2 * left - 4
+    else:
+        w = lbl.master.winfo_width() - 2 * lbl.winfo_x() - 4
+    w = max(50, w)
+    if int(str(lbl.cget("wraplength")) or 0) != w:
+        lbl.configure(wraplength=w)
 
 
 def fmt_num(v) -> str:
@@ -1656,15 +1669,8 @@ class App:
             if layer.column and layer.column not in headers:
                 headers.insert(0, layer.column)
             options = [(h, h) for h in headers] or [("", "—")]
-            r = self._pairs(f, r, ("Coloana", self._choice(f, layer, "column", options)))
-            # pozele se încarcă de aici, pentru că doar elementele „Din CSV” au nevoie de ele
-            bf = ttk.Frame(f)
-            bf.grid(row=r, column=0, columnspan=4, sticky="ew", pady=self.px(3))
-            ttk.Button(bf, text="Încarcă pozele…", command=self.load_assets).pack(side="left")
-            n = self.project.asset_count()
-            hint(bf, f"{n} poze încărcate" if n else "ex. ana.jpg, cu numele scris în coloană").pack(
-                side="left", fill="x", expand=True, padx=(self.px(8), 0))
-            r += 1
+            r = self._pairs(f, r, ("Coloana", self._choice(f, layer, "column", options, rebuild=True)))
+            r = self._photo_help(f, r, layer)
         r = self._pairs(f, r, ("X", self._num(f, layer, "x")), ("Y", self._num(f, layer, "y")))
         r = self._pairs(f, r, ("Lățime", self._num(f, layer, "w", 1)), ("Înălțime", self._num(f, layer, "h", 1)))
         r = self._pairs(f, r, ("Încadrare", self._choice(f, layer, "fit", FIT)),
@@ -1719,6 +1725,36 @@ class App:
         r += 1
         hint(f, "Desenezi direct pe imagine, cu mouse-ul. Desenul apare la fel pe toate imaginile generate. "
                 "Esc oprește pensula.").grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(8), 0))
+
+    def _photo_help(self, f, r, layer: ImageLayer) -> int:
+        """Caseta „Cum funcționează” a pozelor din CSV, cu butonul de încărcare și ce s-a găsit."""
+        px = self.px
+        note = ttk.Frame(f, style="Note.TFrame", padding=(px(12), px(10)))
+        note.grid(row=r, column=0, columnspan=4, sticky="ew", pady=(px(6), px(8)))
+        ttk.Label(note, text="Cum funcționează", style="NoteTitle.TLabel").pack(anchor="w")
+        col = layer.column or "?"
+        for text in (f"1. Coloana {col} spune ce poză are fiecare rând (ex. ana.jpg). "
+                     "Poate fi și numele persoanei, dacă pozele se numesc așa (Popescu Ana.jpg).",
+                     "2. Încarci toate pozele deodată, cu butonul de mai jos.",
+                     "3. La fiecare imagine generată se pune poza cu numele din coloană. "
+                     "Extensia și literele mari/mici nu contează."):
+            hint(note, text, style="Note.TLabel").pack(fill="x", pady=(px(4), 0))
+        row = ttk.Frame(note, style="NoteRow.TFrame")
+        row.pack(fill="x", pady=(px(10), 0))
+        ttk.Button(row, text="Încarcă pozele…", style="Note.Accent.TButton", command=self.load_assets).pack(side="left")
+        n = self.project.asset_count()
+        ttk.Label(row, text=f"{n} poze încărcate" if n else "nicio poză încărcată",
+                  style="Note.TLabel").pack(side="left", padx=px(10))
+        if self.project.rows and layer.column:
+            found, total, missing = photo_report(self.project, layer.column)
+            if not missing:
+                text, style = f"✓ Toate cele {total} rânduri au poză.", "NoteGood.TLabel"
+            else:
+                more = f" și încă {len(missing) - 3}" if len(missing) > 3 else ""
+                text = f"Găsite: {found} din {total}. Lipsesc: {', '.join(missing[:3])}{more}."
+                style = "NoteBad.TLabel" if n else "Note.TLabel"
+            hint(note, text, style=style).pack(fill="x", pady=(px(8), 0))
+        return r + 1
 
     def _replace_image(self, layer: ImageLayer):
         path = filedialog.askopenfilename(parent=self.root, title="Alege imaginea", filetypes=IMAGE_TYPES)

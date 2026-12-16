@@ -17,7 +17,7 @@ from generator.demo import demo_project
 from generator.export import export_all, file_name_for, sanitize, unique_name
 from generator.history import History, capture, restore
 from generator.model import DrawLayer, ImageLayer, Project, TextLayer, copy_layer
-from generator.render import Box, Renderer, layout_text, substitute
+from generator.render import Box, Renderer, find_photo, layout_text, photo_report, substitute
 
 
 class TestCsv(unittest.TestCase):
@@ -226,6 +226,21 @@ class TestDrawing(unittest.TestCase):
             q = Project.load(path)
         self.assertIsInstance(q.layers[0], DrawLayer)
         self.assertEqual(q.layers[0].strokes, self.d.strokes)
+
+
+class TestPhotos(unittest.TestCase):
+    def test_demo_has_a_photo_for_every_row(self):
+        p = demo_project()
+        self.assertEqual(p.asset_count(), 5)
+        self.assertEqual(photo_report(p, "FOTO"), (5, 5, []))
+
+    def test_name_matching_ignores_extension_and_case(self):
+        p = demo_project()
+        for value in ("ana.png", "Ana.JPG", "ANA"):
+            self.assertIsNotNone(find_photo(p, value), value)
+        self.assertIsNone(find_photo(p, "maria.jpg"))
+        p.rows[4]["FOTO"] = "radu_nou.jpg"
+        self.assertEqual(photo_report(p, "FOTO"), (4, 5, ["radu_nou.jpg"]))
 
 
 class TestExportAndProject(unittest.TestCase):

@@ -1,5 +1,11 @@
-"""Proiectul de exemplu: o diplomă și 5 studenți."""
+"""Proiectul de exemplu: o diplomă, 5 studenți și câte o poză pentru fiecare.
+
+Pozele sunt în folderul `exemplu_poze` (de lângă `main.py`). Nu sunt fotografii reale, ci
+„avatare” cu inițiale, desenate de `demo_photo`. Coloana FOTO din tabel spune ce poză are fiecare rând.
+"""
 from __future__ import annotations
+
+from pathlib import Path
 
 from PIL import Image, ImageDraw
 
@@ -7,13 +13,18 @@ from . import fonts
 from .csvdata import parse_csv_text
 from .model import Project, TextLayer
 
-DEMO_CSV = """NUME;NOTA;DISCIPLINA
-Popescu Ana;10;Introducere în programare
-Ionescu Mihai;9;Introducere în programare
-Dumitrescu Ștefan-Alexandru;8;Introducere în programare
-Georgescu Ioana;10;Introducere în programare
-Marinescu Radu;7;Introducere în programare
+DEMO_CSV = """NUME;NOTA;DISCIPLINA;FOTO
+Popescu Ana;10;Introducere în programare;ana.png
+Ionescu Mihai;9;Introducere în programare;mihai.png
+Dumitrescu Ștefan-Alexandru;8;Introducere în programare;stefan.png
+Georgescu Ioana;10;Introducere în programare;ioana.png
+Marinescu Radu;7;Introducere în programare;radu.png
 """
+
+PHOTOS_DIR = Path(__file__).resolve().parent.parent / "exemplu_poze"
+# numele fișierului, inițialele și culoarea fiecărui avatar
+PHOTOS = [("ana.png", "PA", "#e11d48"), ("mihai.png", "IM", "#2563eb"), ("stefan.png", "DȘ", "#16a34a"),
+          ("ioana.png", "GI", "#9333ea"), ("radu.png", "MR", "#ea580c")]
 
 SERIF = "Georgia"
 
@@ -60,12 +71,43 @@ def demo_template() -> Image.Image:
     return img
 
 
+def demo_photo(initials: str, color: str, size: int = 400) -> Image.Image:
+    """Un avatar: cerc de culoare în degradeu, cu inițialele în mijloc."""
+    from PIL import ImageColor
+    r, g, b = ImageColor.getrgb(color)
+    light = tuple(min(255, int(c + (255 - c) * 0.45)) for c in (r, g, b))
+    grad = Image.linear_gradient("L").resize((size, size))
+    img = Image.composite(Image.new("RGBA", (size, size), (r, g, b, 255)),
+                          Image.new("RGBA", (size, size), light + (255,)), grad)
+    d = ImageDraw.Draw(img)
+    font = fonts.get_font(fonts.default_family(), size * 0.36, bold=True)
+    d.text((size / 2, size / 2), initials, font=font, fill="white", anchor="mm")
+    return img
+
+
+def ensure_demo_photos() -> list:
+    """Creează pozele de exemplu dacă lipsesc și întoarce căile lor."""
+    PHOTOS_DIR.mkdir(exist_ok=True)
+    paths = []
+    for name, initials, color in PHOTOS:
+        path = PHOTOS_DIR / name
+        if not path.exists():
+            demo_photo(initials, color).save(path)
+        paths.append(path)
+    return paths
+
+
 def demo_project() -> Project:
     family = _serif()
     data = parse_csv_text(DEMO_CSV)
     p = Project(template=demo_template(), template_name="diplomă (exemplu)")
     p.headers, p.rows, p.delimiter, p.csv_name = data.headers, data.rows, data.delimiter, "exemplu.csv"
     p.export.pattern = "diploma_{NUME}"
+    try:  # pozele sunt doar pentru încercarea elementului „Poză din CSV”; fără ele exemplul merge oricum
+        for path in ensure_demo_photos():
+            p.add_asset(path)
+    except OSError:
+        pass
     p.layers = [
         TextLayer(text="{NUME}", x=800, y=500, font=family, size=88, bold=True, italic=True,
                   color="#2b2118", max_width=1000, overflow="shrink"),

@@ -1,6 +1,6 @@
-NUME;NOTA;DISCIPLINA
-Popescu Ana;10;Introducere în programare
-Ionescu Mihai;9;Introducere în programare
-Dumitrescu Ștefan-Alexandru;8;Introducere în programare
-Georgescu Ioana;10;Introducere în programare
-Marinescu Radu;7;Introducere în programare
+NUME;NOTA;DISCIPLINA;FOTO
+Popescu Ana;10;Introducere în programare;ana.png
+Ionescu Mihai;9;Introducere în programare;mihai.png
+Dumitrescu Ștefan-Alexandru;8;Introducere în programare;stefan.png
+Georgescu Ioana;10;Introducere în programare;ioana.png
+Marinescu Radu;7;Introducere în programare;radu.png

@@ -271,6 +271,30 @@ def draw_text_layer(canvas: Image.Image, layer: TextLayer, row: Optional[dict], 
     return Box(layer.x, layer.y, layer.rotation or 0, left / scale, -block_h / 2 / scale, block_w / scale, block_h / scale)
 
 
+# ---------------------------------------------------------------- pozele din CSV
+def find_photo(project: Project, value) -> Optional[Image.Image]:
+    """Poza încărcată al cărei nume se potrivește cu valoarea din tabel.
+
+    Se compară fără extensie și fără litere mari/mici, deci „ana.jpg”, „Ana.PNG” și „ana”
+    găsesc toate fișierul ana.png. Poate fi și un nume întreg: „Popescu Ana” → „Popescu Ana.jpg”."""
+    if not value:
+        return None
+    for k in project.asset_keys(value):
+        if k in project.assets:
+            return project.assets[k]
+    return None
+
+
+def photo_report(project: Project, column: str):
+    """(câte rânduri au poza găsită, câte rânduri sunt, valorile pentru care lipsește poza)."""
+    missing = []
+    for row in project.rows:
+        value = lookup(row, column)
+        if find_photo(project, value) is None:
+            missing.append(str(value or "(gol)"))
+    return len(project.rows) - len(missing), len(project.rows), missing
+
+
 # ---------------------------------------------------------------- desen cu pensula
 def draw_strokes(canvas: Image.Image, layer: DrawLayer, scale: float) -> Optional[Box]:
     """Desenează liniile unui DrawLayer. Întoarce None dacă desenul e încă gol."""
@@ -354,13 +378,7 @@ class Renderer:
     def layer_source(project: Project, layer: ImageLayer, row: Optional[dict]) -> Optional[Image.Image]:
         if layer.source != "column":
             return layer.image
-        value = lookup(row, layer.column)
-        if not value:
-            return None
-        for k in project.asset_keys(value):
-            if k in project.assets:
-                return project.assets[k]
-        return None
+        return find_photo(project, lookup(row, layer.column))
 
     def draw_image_layer(self, canvas, project, layer: ImageLayer, row, scale, preview) -> Box:
         w = max(1, int(round(layer.w * scale)))
